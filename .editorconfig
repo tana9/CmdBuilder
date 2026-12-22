@@ -393,7 +393,7 @@ dotnet_naming_style.s_camelcase.required_suffix =
 dotnet_naming_style.s_camelcase.word_separator =
 dotnet_naming_style.s_camelcase.capitalization = camel_case
 
-[CmdBuilder.Tests/**.cs]
+[{CmdBuilder.Tests,CmdBuilder.UITests}/**.cs]
 
 # 操作と確認を順に進めるテストでは、途中で失敗したらそこで止めたいので、確認をまとめない
 dotnet_diagnostic.NUnit2045.severity = none

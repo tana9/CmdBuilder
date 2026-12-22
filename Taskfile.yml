@@ -25,6 +25,11 @@ tasks:
     cmds:
       - dotnet test {{.SOLUTION}}
 
+  test:ui:
+    desc: 本物の画面を動かすテストを実行する(終わるまで、マウスとキーボードに触れない)
+    cmds:
+      - dotnet test --project CmdBuilder.UITests/CmdBuilder.UITests.csproj --filter TestCategory=UI
+
   fmt:
     desc: コードを .editorconfig に合わせて整形し、自動で直せる提案も反映する
     cmds:

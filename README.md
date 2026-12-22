@@ -12,6 +12,7 @@ exeやバッチを順番に実行するcmdファイルを、画面で組み立�
 - 自分でビルドする場合(.NET 11 SDK が必要): `dotnet run --project CmdBuilder`。デバッグ版は、`CmdBuilder/Samples` のサンプルを開いた状態で始まります。変えて保存しても、次のビルドで元に戻ります
 - 配布用のexeを作る場合([Task](https://taskfile.dev) が必要): `task release` で `bin\CmdBuilder.exe` に、.NETが無くても動くexeを1個作ります。`task release:small` なら小さくなりますが、上のランタイムが必要です
 - テスト: `dotnet test`(Windows専用。生成したcmdをcmd.exeで実際に動かす確認も行います)
+- 画面を動かすテスト: `task test:ui`。アプリを起動して [FlaUI](https://github.com/FlaUI/FlaUI) で操作します。窓が前面に出てキーボードも使うので、終わるまで(10秒ほど)PCに触れないでください。`dotnet test` では動きません
 
 ## 使い方
 
@@ -112,6 +113,7 @@ cmd / bat を1つドロップして「中身を読み取る」を選ぶか、「
 | `CmdBuilder/Infrastructure` | TOMLの読み書き、cmd.exeの実行、ファイルとネットワークドライブ、利用者ごとの設定 |
 | `CmdBuilder/Presentation` | 画面。操作と判断はViewModel (CommunityToolkit.Mvvm)、画面部品に触れる動きはBehavior (Microsoft.Xaml.Behaviors) に書き、コードビハインドには処理を置かない |
 | `CmdBuilder.Tests` | 上と同じ分け方のテスト |
+| `CmdBuilder.UITests` | 本物の画面を動かすテスト。大事な流れだけを確かめる |
 
 各層の実装は `CmdBuilder/App.xaml.cs` でDIコンテナに登録します。層の依存の向きは `CmdBuilder.Tests/ArchitectureTests.cs` で確かめています。
 
