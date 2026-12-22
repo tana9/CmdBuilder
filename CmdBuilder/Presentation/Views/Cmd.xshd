@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- cmdファイルの色分け。色は CmdHighlighting.cs でライトとダークの分を決める -->
+<SyntaxDefinition name="Cmd" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Comment" />
+  <Color name="Keyword" />
+  <Color name="String" />
+  <Color name="Variable" />
+  <Color name="Label" />
+
+  <RuleSet name="Variables" ignoreCase="true">
+    <Rule color="Variable">%%[a-z]?|%~[a-z]*[0-9]|%[0-9*]|%[^%\s"]+%|![^!\s"]+!</Rule>
+  </RuleSet>
+
+  <RuleSet ignoreCase="true">
+    <Span color="Comment" begin="^\s*(@?rem\b|::)" />
+    <Span color="String" begin="&quot;" end="&quot;" ruleSet="Variables" />
+    <Import ruleSet="Variables" />
+    <Rule color="Label">^\s*:\w+|(?&lt;=\b(goto|call)\s+):\w+</Rule>
+    <Keywords color="Keyword">
+      <Word>echo</Word>
+      <Word>off</Word>
+      <Word>set</Word>
+      <Word>setlocal</Word>
+      <Word>endlocal</Word>
+      <Word>if</Word>
+      <Word>not</Word>
+      <Word>exist</Word>
+      <Word>defined</Word>
+      <Word>else</Word>
+      <Word>goto</Word>
+      <Word>call</Word>
+      <Word>exit</Word>
+      <Word>for</Word>
+      <Word>in</Word>
+      <Word>do</Word>
+      <Word>pushd</Word>
+      <Word>popd</Word>
+      <Word>mkdir</Word>
+      <Word>chcp</Word>
+    </Keywords>
+  </RuleSet>
+</SyntaxDefinition>

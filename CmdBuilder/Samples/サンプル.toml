@@ -1,0 +1,43 @@
+version = 1
+log_dir = 'logs'
+
+[[step]]
+type = 'comment'
+name = '''
+サンプル
+デバッグ起動で開く。ビルドすると元に戻る'''
+
+[[step]]
+name = '''
+処理A
+後の処理に必要なので、失敗したら中断する'''
+path = 'batch\a.bat'
+args = '/env:prod /date:{yyyyMMdd:-1}'
+test_args = '/env:test /date:{yyyyMMdd:-1}'
+on_error = 'stop'
+
+[[step]]
+name = '''
+処理B
+数秒かかる。実行中の表示を確かめられる'''
+path = 'batch\b.bat'
+args = '/env:prod'
+test_args = '/env:test'
+on_error = 'continue'
+
+[[step]]
+name = '''
+処理C
+必ず失敗する。次へ進む動きを確かめられる'''
+path = 'batch\c.bat'
+args = '/to:all'
+test_args = '/to:test'
+on_error = 'continue'
+
+[[step]]
+name = '''
+処理D
+使う予定ができるまで無効にしておく'''
+path = 'batch\d.bat'
+on_error = 'continue'
+enabled = false

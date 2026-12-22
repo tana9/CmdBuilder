@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: '3'
+
+vars:
+  SOLUTION: CmdBuilder.slnx
+  PROJECT: CmdBuilder/CmdBuilder.csproj
+  RID: win-x64
+  # 出力先は変えられる(例: task release OUTPUT_DIR=publish)
+  OUTPUT_DIR: '{{.OUTPUT_DIR | default "bin"}}'
+
+tasks:
+  default:
+    desc: タスクの一覧を表示する
+    silent: true
+    cmds:
+      - task --list
+
+  run:
+    desc: 開発用に起動する
+    cmds:
+      - dotnet run --project {{.PROJECT}}
+
+  test:
+    desc: テストを実行する
+    cmds:
+      - dotnet test {{.SOLUTION}}
+
+  fmt:
+    desc: コードを .editorconfig に合わせて整形し、自動で直せる提案も反映する
+    cmds:
+      - dotnet format {{.SOLUTION}} --severity info
+
+  check:
+    desc: 書式と Roslyn の提案の確認、テストをまとめて実行する
+    cmds:
+      - dotnet format {{.SOLUTION}} --verify-no-changes --severity info
+      - task: test
+
+  release:
+    desc: 確認のあと、.NETが無いPCでも動く exe 1個を作る
+    cmds:
+      - task: check
+      - task: publish
+        vars:
+          # ネイティブDLLもexeに含め、起動時に一時フォルダへ展開させる
+          FLAGS: >-
+            --self-contained true
+            -p:IncludeNativeLibrariesForSelfExtract=true
+            -p:EnableCompressionInSingleFile=true
+
+  release:small:
+    desc: 確認のあと、.NET 11 Desktop Runtime が必要な小さい exe 1個を作る
+    cmds:
+      - task: check
+      - task: publish
+        vars:
+          FLAGS: --self-contained false
+
+  # WPFは PublishTrimmed に対応していないため使わない。
+  # 開発用の obj を書き換えないよう、中間ファイルは artifacts に分ける
+  publish:
+    internal: true
+    requires:
+      vars: [FLAGS]
+    cmds:
+      - >-
+        dotnet publish {{.PROJECT}}
+        --configuration Release
+        --runtime {{.RID}}
+        --artifacts-path artifacts
+        --output "{{.OUTPUT_DIR}}"
+        -p:PublishSingleFile=true
+        -p:DebugType=none
+        -p:DebugSymbols=false
+        {{.FLAGS}}
+      - echo "{{.OUTPUT_DIR}}/CmdBuilder.exe を作成しました"

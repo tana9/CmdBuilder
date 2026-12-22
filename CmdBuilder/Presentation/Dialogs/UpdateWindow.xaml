@@ -1,0 +1,85 @@
+<Window x:Class="CmdBuilder.Presentation.Dialogs.UpdateWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
+        xmlns:behaviors="clr-namespace:CmdBuilder.Presentation.Behaviors"
+        Title="更新の確認 - CmdBuilder" Width="860" Height="560" MinWidth="480" MinHeight="320"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FontFamily="Yu Gothic UI" FontSize="13" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+        UseLayoutRounding="True">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="ChoiceButtons.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <BooleanToVisibilityConverter x:Key="Vis" />
+    </ResourceDictionary>
+  </Window.Resources>
+  <b:Interaction.Triggers>
+    <b:EventTrigger SourceObject="{Binding}" EventName="CloseRequested">
+      <b:CallMethodAction MethodName="Close" />
+    </b:EventTrigger>
+    <!-- 新しく作るときは比べるものがないので、内容の高さに縮める -->
+    <b:DataTrigger Binding="{Binding HasChanges}" Value="False">
+      <b:ChangePropertyAction PropertyName="MinHeight" Value="0" />
+      <b:ChangePropertyAction PropertyName="SizeToContent" Value="Height" />
+    </b:DataTrigger>
+  </b:Interaction.Triggers>
+
+  <DockPanel Margin="20">
+    <TextBlock Text="{Binding Message}" DockPanel.Dock="Top" TextWrapping="Wrap" />
+    <ScrollViewer Visibility="{Binding HasWarnings, Converter={StaticResource Vis}}" DockPanel.Dock="Top" MaxHeight="150" Margin="0,12,0,4" VerticalScrollBarVisibility="Auto" Focusable="False">
+      <ItemsControl ItemsSource="{Binding Warnings}" AutomationProperties.Name="注意点">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,1" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+    <TextBlock Text="{Binding Summary}" Visibility="{Binding HasChanges, Converter={StaticResource Vis}}" DockPanel.Dock="Top" Margin="0,8,0,8" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+    <ItemsControl DockPanel.Dock="Bottom" Style="{StaticResource ChoiceButtons}" ItemsSource="{Binding Choices}" Margin="0,16,0,0" />
+    <Border Visibility="{Binding HasChanges, Converter={StaticResource Vis}}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1" CornerRadius="4" Padding="1">
+      <ListBox ItemsSource="{Binding Changes}" AutomationProperties.Name="変わる行" Background="Transparent" BorderThickness="0"
+               FontFamily="Consolas, MS Gothic" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+        <ListBox.ItemContainerStyle>
+          <Style TargetType="ListBoxItem">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+              <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                  <ContentPresenter />
+                </ControlTemplate>
+              </Setter.Value>
+            </Setter>
+          </Style>
+        </ListBox.ItemContainerStyle>
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <Border x:Name="Back" Padding="8,1">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="Sign" Width="18" />
+                <TextBlock x:Name="Body" Text="{Binding Text}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+              </StackPanel>
+            </Border>
+            <DataTemplate.Triggers>
+              <DataTrigger Binding="{Binding Kind}" Value="Removed">
+                <Setter TargetName="Sign" Property="Text" Value="-" />
+                <Setter TargetName="Back" Property="Background" Value="{DynamicResource SystemFillColorCriticalBackgroundBrush}" />
+                <Setter TargetName="Sign" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                <Setter TargetName="Body" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+              </DataTrigger>
+              <DataTrigger Binding="{Binding Kind}" Value="Added">
+                <Setter TargetName="Sign" Property="Text" Value="+" />
+                <Setter TargetName="Back" Property="Background" Value="{DynamicResource SystemFillColorSuccessBackgroundBrush}" />
+                <Setter TargetName="Sign" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                <Setter TargetName="Body" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+              </DataTrigger>
+            </DataTemplate.Triggers>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+  </DockPanel>
+</Window>
