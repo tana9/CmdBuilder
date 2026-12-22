@@ -43,7 +43,7 @@ public class CmdParserTests
             Is.EqualTo((@"D:\batch\ToolA.exe", "/env:prod /date:{yyyyMMdd}", @"D:\jobs", OnError.Stop)));
         Assert.That((second.Path, second.Args, second.OnError), Is.EqualTo((@"D:\jobs\sub\toolB.bat", "a \"b c\"", OnError.Stop)));
         Assert.That(legacy.Enabled, Is.False);
-        Assert.That(first.TestArgs, Is.EqualTo("")); // 本番の引数のままテストしてしまわないようにする
+        Assert.That(first.TestArgs, Is.Empty); // 本番の引数のままテストしてしまわないようにする
     }
 
     [TestCase("if errorlevel 1 exit /b 1", OnError.Stop, "0")]
@@ -134,8 +134,8 @@ public class CmdParserTests
     public void 引き継げない環境変数と値の分からない変数を知らせる()
     {
         var import = Parse("set NLS_LANG=Japanese", "set /p KEY=入力", @"D:\a.exe %KEY%");
-        Assert.That(import.Notes.Any(n => n.Contains("NLS_LANG")), Is.True);
-        Assert.That(import.Notes.Any(n => n.Contains("%KEY%")), Is.True);
+        Assert.That(import.Notes, Has.Some.Contains("NLS_LANG"));
+        Assert.That(import.Notes, Has.Some.Contains("%KEY%"));
     }
 
     [Test]

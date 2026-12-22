@@ -64,7 +64,7 @@ public partial class CmdGeneratorTests
         var cmd = CmdGenerator.Generate(JobOf(bat, Exe("a")));
         var first = cmd.IndexOf("set \"CB_EXE=D:\\batch\\b.cmd\"\r\nset \"CB_FOLDER=D:\\batch\"\r\ncall :開始 && >>\"%CB_LOG%\" 2>&1 call \"%%CB_EXE%%\" /p\r\n");
         var second = cmd.IndexOf("set \"CB_EXE=D:\\batch\\a.exe\"\r\nset \"CB_FOLDER=D:\\batch\"\r\ncall :開始 && >>\"%CB_LOG%\" 2>&1 \"%CB_EXE%\" /p\r\n");
-        Assert.That(first > 0 && first < second, Is.True);
+        Assert.That(first, Is.GreaterThan(0).And.LessThan(second));
     }
 
     [TestCase(@"bin\a.exe", @"%~dp0bin\a.exe", @"%~dp0bin")]

@@ -26,7 +26,7 @@ public class TomlJobStoreTests
         Assert.That((back.Steps[0].IsExe, back.Steps[0].Name), Is.EqualTo((false, "前半の処理\n全体に'動かす'")));
         Assert.That(back.Steps[1].Args, Is.EqualTo(s.Args));
         Assert.That((back.Steps[1].Name, back.Steps[2].Name), Is.EqualTo((s.Name, "処理B")));
-        Assert.That(back.Steps[1].TestArgs, Is.EqualTo(""));
+        Assert.That(back.Steps[1].TestArgs, Is.Empty);
         Assert.That(back.Steps[2].TestArgs, Is.EqualTo("/t"));
         Assert.That(toml, Does.Contain(@"path = 'D:\batch\処理A.exe'"));
     }

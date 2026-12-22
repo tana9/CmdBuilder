@@ -94,7 +94,7 @@ public class CmdFileTests
         Files.Write(Path.Combine(dir, "job.cmd"), CmdGenerator.Generate(job));
         var (exit, output) = await RunAsync(Path.Combine(dir, "job.cmd"));
         Assert.That(exit, Is.EqualTo(expected));
-        Assert.That(File.Exists(Path.Combine(dir, "ran.txt")), Is.True);
+        Assert.That(Path.Combine(dir, "ran.txt"), Does.Exist);
         Assert.That(output, Does.Contain("失敗しましたが継続します [2] second"));
         Assert.That(output, Does.Contain("異常終了: 最後まで実行しました"));
     }
@@ -121,7 +121,7 @@ public class CmdFileTests
         var (code, output) = await RunAsync(Path.Combine(dir, "job.cmd"));
         Assert.That(code, Is.EqualTo(1));
         Assert.That(output, Does.Contain("ログに書けない"));
-        Assert.That(File.Exists(Path.Combine(dir, "ran.txt")), Is.False);
+        Assert.That(Path.Combine(dir, "ran.txt"), Does.Not.Exist);
     }
 
     [Test]
@@ -135,7 +135,7 @@ public class CmdFileTests
         var (code, output) = await RunAsync(Path.Combine(dir, "job.cmd"), path: Environment.SystemDirectory); // PowerShellが見つからない
         Assert.That(code, Is.EqualTo(1));
         Assert.That(output, Does.Contain("日付を取得できない"));
-        Assert.That(File.Exists(Path.Combine(dir, "ran.txt")), Is.False);
+        Assert.That(Path.Combine(dir, "ran.txt"), Does.Not.Exist);
     }
 
     [Test]
@@ -167,8 +167,8 @@ public class CmdFileTests
         var (code, output) = await RunAsync(Path.Combine(dir, "test.cmd"));
         Assert.That(code, Is.EqualTo(9009));
         Assert.That(output.Split("\r\n").Select(l => TestOutput.Parse(l).Progress).OfType<TestProgress>(),
-            Is.EqualTo(new TestProgress[] { new TestStarted(1), new TestSucceeded(1, "0"), new TestStarted(2), new TestFailed(2, "9009") }));
-        Assert.That(Directory.Exists(Path.Combine(dir, "logs")), Is.False);
+            Is.EqualTo<TestProgress>([new TestStarted(1), new TestSucceeded(1, "0"), new TestStarted(2), new TestFailed(2, "9009")]));
+        Assert.That(Path.Combine(dir, "logs"), Does.Not.Exist);
     }
 
     [Test]
@@ -189,7 +189,7 @@ public class CmdFileTests
         Assert.That(Files.IsInUse(main), Is.True);
         Assert.Catch<Exception>(() => Files.Write(main, "@exit /b 5\r\n"));
         Assert.That(Files.Read(main), Is.EqualTo(before));
-        Assert.That(File.Exists(main + ".tmp"), Is.False);
+        Assert.That(main + ".tmp", Does.Not.Exist);
 
         File.WriteAllText(Path.Combine(dir, "go.txt"), "");
         Assert.That((await run).Code, Is.Zero);

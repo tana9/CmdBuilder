@@ -24,7 +24,7 @@ public class AppTests
         var session = new JobSession(new TomlJobStore());
         var job = session.Open(App.SampleJob);
         var issues = await new JobInspector(new WindowsFileSystem(), session).CheckAsync(job);
-        Assert.That(job.Steps.Any(s => !s.Enabled), Is.True);
+        Assert.That(job.Steps, Has.Some.Matches<Step>(s => s is { Enabled: false }));
         Assert.That(issues, Is.Empty); // 実行ファイルもそろっている
     }
 #endif

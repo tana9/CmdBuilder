@@ -1,3 +1,5 @@
+using System.Windows.Input;
+
 using CmdBuilder.Application;
 using CmdBuilder.Domain;
 using CmdBuilder.Domain.Generation;
@@ -517,7 +519,7 @@ public class MainViewModelTests
         _dialogs.File = Path.Combine(dir, "out.toml");
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
         Assert.That(_files.Written, Is.Empty);
-        Assert.That(File.Exists(_dialogs.File), Is.False);
+        Assert.That(_dialogs.File, Does.Not.Exist);
         Assert.That(_dialogs.Errors.Single(), Does.Contain("絶対パス"));
 
         vm.Editor.SelectedStep!.Path = @"D:\a.exe";
@@ -654,7 +656,7 @@ public class MainViewModelTests
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
         Assert.That(_dialogs.Questions.Single(), Does.Contain("上書き"));
         Assert.That(_files.Written[cmd], Is.EqualTo("echo 手書き"));
-        Assert.That(File.Exists(_dialogs.File), Is.False);
+        Assert.That(_dialogs.File, Does.Not.Exist);
     }
 
     [Test, Wpf]
@@ -665,7 +667,7 @@ public class MainViewModelTests
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
         Assert.That(_dialogs.Errors, Has.Exactly(1).Items);
         Assert.That(_files.Written, Is.Empty);
-        Assert.That(File.Exists(_dialogs.File), Is.False);
+        Assert.That(_dialogs.File, Does.Not.Exist);
     }
 
     [Test, Wpf]
@@ -692,7 +694,7 @@ public class MainViewModelTests
         Assert.That(vm.Steps.DeleteCommand.CanExecute(null), Is.True);
 
         vm.Editor.UndoCommand.Execute(null); // 行が作り直され、結果も消える
-        Assert.That(vm.Tests.Progress.Text, Is.EqualTo(""));
+        Assert.That(vm.Tests.Progress.Text, Is.Empty);
     }
 
     private static void Select(MainViewModel vm, params int[] rows)
@@ -744,7 +746,7 @@ public class MainViewModelTests
         System.Windows.Input.ICommand[] commands = [vm.Editor.UndoCommand, vm.Editor.RedoCommand, vm.Steps.DuplicateCommand,
             vm.Steps.MoveUpCommand, vm.Steps.MoveDownCommand, vm.Steps.DeleteCommand,
             vm.Tests.TestAllCommand, vm.Tests.TestSelectedCommand];
-        Assert.That(commands.Any(c => c.CanExecute(null)), Is.False);
+        Assert.That(commands, Has.None.Matches<ICommand>(c => c!.CanExecute(null)));
 
         AddComment(vm);
         Assert.That(vm.Editor.UndoCommand.CanExecute(null), Is.True);
@@ -787,7 +789,7 @@ public class MainViewModelTests
         Assert.That(vm.Import.HasSummary, Is.False);
         Assert.That(vm.SelectedTab, Is.Zero);
         vm.File.SaveCommand.Execute(null);
-        Assert.That(_dialogs.Directory, Is.EqualTo(""));
+        Assert.That(_dialogs.Directory, Is.Empty);
     }
 
     [Test, Wpf]
@@ -950,13 +952,13 @@ public class MainViewModelTests
         Assert.That((place.Input, place.IsSettled), Is.EqualTo((Path.Combine(dir, "サンプル.toml"), true))); // 欄は残り、決まった場所を示す
         Assert.That(vm.File.IsPlanned, Is.True);
         Assert.That(vm.Editor.SelectedStep!.Path, Is.EqualTo(@"bin\a.exe")); // 場所が決まれば相対パスになる
-        Assert.That(File.Exists(Path.Combine(dir, "サンプル.toml")), Is.False);
+        Assert.That(Path.Combine(dir, "サンプル.toml"), Does.Not.Exist);
 
         place.Input = Path.Combine(dir, "別サンプル.cmd"); // 名前を間違えたので直す
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null); // Enterを押さずに更新しても、入力した場所にできる
-        Assert.That(File.Exists(Path.Combine(dir, "別サンプル.toml")), Is.True);
+        Assert.That(Path.Combine(dir, "別サンプル.toml"), Does.Exist);
         Assert.That(_files.Written.Keys, Does.Contain(Path.Combine(dir, "別サンプル.cmd")));
-        Assert.That(File.Exists(Path.Combine(dir, "サンプル.toml")), Is.False);
+        Assert.That(Path.Combine(dir, "サンプル.toml"), Does.Not.Exist);
         Assert.That(vm.File.IsPlanned, Is.False);
         Assert.That(_dialogs.FileName, Is.Null); // 保存先は尋ねない
     }
@@ -984,7 +986,7 @@ public class MainViewModelTests
         Assert.That(vm.File.SaveLocation.Input, Is.EqualTo(toml));
 
         vm.File.NewCommand.Execute(null);
-        Assert.That(vm.File.SaveLocation.Input, Is.EqualTo(""));
+        Assert.That(vm.File.SaveLocation.Input, Is.Empty);
     }
 
     [Wpf]
@@ -1006,7 +1008,7 @@ public class MainViewModelTests
         vm.File.SaveLocation.Input += "x";
         Assert.That(vm.File.SaveLocation.HasError, Is.False); // 直し始めたら消す
         vm.File.CancelLocationCommand.Execute(null);
-        Assert.That(vm.File.SaveLocation.Input, Is.EqualTo(""));
+        Assert.That(vm.File.SaveLocation.Input, Is.Empty);
     }
 
     [Test, Wpf]
@@ -1067,7 +1069,7 @@ public class MainViewModelTests
         Assert.That(Names(vm), Is.EqualTo(copy == false ? "" : "a"));
         Assert.That(vm.File.IsPlanned, Is.EqualTo(copy != null));
         Assert.That(vm.File.Title.StartsWith('●'), Is.EqualTo(copy == true)); // コピーは、まだ保存していない
-        Assert.That(File.Exists(second), Is.False);
+        Assert.That(second, Does.Not.Exist);
         Assert.That(File.ReadAllText(first), Is.EqualTo(saved)); // 元のファイルは変えない
     }
 
@@ -1199,7 +1201,7 @@ public class MainViewModelTests
 
     [Test]
     public void 名前のない行を開いても書き換えない()
-        => Assert.That(StepViewModel.From(new Step { Path = @"D:\a.exe" }).Name, Is.EqualTo(""));
+        => Assert.That(StepViewModel.From(new Step { Path = @"D:\a.exe" }).Name, Is.Empty);
 
     [Test, Wpf]
     public async Task 既定では失敗しても次へ進み中断は行ごとに選ぶ()
@@ -1302,7 +1304,7 @@ public class MainViewModelTests
         _dialogs.Answer = false;
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
         Assert.That(_files.Written[cmd], Is.EqualTo(first));
-        Assert.That(_dialogs.Changes.Any(c => c.Kind == DiffKind.Added && c.Text.Contains("/new")), Is.True);
+        Assert.That(_dialogs.Changes, Has.Some.Matches<DiffLine>(c => c is { Kind: DiffKind.Added } && c.Text.Contains("/new")));
 
         _dialogs.Answer = true;
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
@@ -1326,7 +1328,7 @@ public class MainViewModelTests
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
         Assert.That(_dialogs.Errors.Single(), Does.Contain("実行中"));
         Assert.That(_files.Written, Is.Empty);
-        Assert.That(File.Exists(_dialogs.File), Is.False);
+        Assert.That(_dialogs.File, Does.Not.Exist);
 
         _files.InUse = false;
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
@@ -1358,7 +1360,7 @@ public class MainViewModelTests
         Assert.That(_dialogs.Questions.Single(), Does.Contain("見つかりません"));
         Assert.That(_dialogs.Careful, Is.False); // 別のサーバー用のcmdでは、いつも出る
         Assert.That(_files.Written, Is.Empty);
-        Assert.That(File.Exists(_dialogs.File), Is.False); // 断ったら設定ファイルも保存しない
+        Assert.That(_dialogs.File, Does.Not.Exist); // 断ったら設定ファイルも保存しない
 
         _dialogs.Answer = true;
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
@@ -1369,7 +1371,7 @@ public class MainViewModelTests
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
         Assert.That(_dialogs.Questions, Has.Count.EqualTo(3));
         Assert.That(_dialogs.Questions[2], Does.Contain("見つかりません"));
-        Assert.That(_dialogs.Changes.Any(c => c.Text.Contains("/new")), Is.True);
+        Assert.That(_dialogs.Changes, Has.Some.Matches<DiffLine>(c => c!.Text.Contains("/new")));
     }
 
     [Test, Wpf]

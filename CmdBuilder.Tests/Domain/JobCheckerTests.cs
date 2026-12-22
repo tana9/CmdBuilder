@@ -14,7 +14,7 @@ public class JobCheckerTests
         s.TestArgs = "a&b";
         var m = JobChecker.Check(JobOf(s), null, null, _ => false, _ => true).Select(i => i.Message).ToList();
         foreach (var word in new[] { "Shift_JIS", "見つかりません", "閉じていません", "& |" })
-            Assert.That(m.Any(x => x.Contains(word)), Is.True);
+            Assert.That(m, Has.Some.Contains(word));
         var same = Exe("b", "/p");
         Assert.That(JobChecker.Check(JobOf(same), null, null, _ => true, _ => true).Select(i => i.Message), Is.EqualTo(["テスト引数が本番と同じです"]));
         same.Args = same.TestArgs = ""; // 引数を使わないexeには、いつも出さない
