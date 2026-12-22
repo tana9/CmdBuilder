@@ -19,33 +19,33 @@ public class CmdViewerTests
             .Select(s => $"{s.Color.Name}:{document.GetText(s.Offset, s.Length)}"));
     }
 
-    [WpfTheory]
-    [InlineData("rem call \"a\" %x%", "Comment:rem call \"a\" %x%")]
-    [InlineData("goto :cb_end", "Keyword:goto Label::cb_end")]
-    [InlineData(":中断", "Label::中断")]
-    [InlineData("call :日付 CB_1日前 || goto :中断", "Keyword:call Label::日付 Keyword:goto Label::中断")]
-    [InlineData("exit /b %CB_EXIT%", "Keyword:exit Variable:%CB_EXIT%")]
-    [InlineData("set \"A=%~dp0x\"", "Keyword:set String:\"A=%~dp0x\" Variable:%~dp0")]
-    [InlineData("echo(!CB_LINE!", "Keyword:echo Variable:!CB_LINE!")]
-    [InlineData("D:\\set\\offset.exe", "Keyword:set")]
+    [Wpf]
+    [TestCase("rem call \"a\" %x%", "Comment:rem call \"a\" %x%")]
+    [TestCase("goto :cb_end", "Keyword:goto Label::cb_end")]
+    [TestCase(":中断", "Label::中断")]
+    [TestCase("call :日付 CB_1日前 || goto :中断", "Keyword:call Label::日付 Keyword:goto Label::中断")]
+    [TestCase("exit /b %CB_EXIT%", "Keyword:exit Variable:%CB_EXIT%")]
+    [TestCase("set \"A=%~dp0x\"", "Keyword:set String:\"A=%~dp0x\" Variable:%~dp0")]
+    [TestCase("echo(!CB_LINE!", "Keyword:echo Variable:!CB_LINE!")]
+    [TestCase("D:\\set\\offset.exe", "Keyword:set")]
     public void 行を色分けする(string line, string expected)
     {
-        Assert.Equal(expected, Colors(line));
+        Assert.That(Colors(line), Is.EqualTo(expected));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 前の行の引用符が次の行に影響しない()
     {
         var document = new TextDocument("echo \"abc\r\nexit");
         var highlighter = new DocumentHighlighter(document, CmdHighlighting.Definition);
         highlighter.HighlightLine(1);
-        Assert.Equal("Keyword", Assert.Single(highlighter.HighlightLine(2).Sections).Color.Name);
+        Assert.That(highlighter.HighlightLine(2).Sections.Single().Color.Name, Is.EqualTo("Keyword"));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 生成したcmdを表示できる()
     {
         var cmd = CmdGenerator.Generate(JobOf(Exe("a")));
-        Assert.Equal(cmd, new CmdViewer { Code = cmd }.Text);
+        Assert.That(new CmdViewer { Code = cmd }.Text, Is.EqualTo(cmd));
     }
 }

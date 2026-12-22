@@ -13,22 +13,21 @@ public class CmdFileTests
 {
     private static readonly CmdFileStore Files = new();
 
-    [Fact]
+    [Test]
     public void 書き出しはShiftJISとCRLF()
     {
         using var temp = new TempFolder();
         var file = Path.Combine(temp.Path, "job.cmd");
         Files.Write(file, CmdGenerator.Generate(JobOf(Exe("表"))));
         var bytes = File.ReadAllBytes(file);
-        Assert.Contains("表.exe", CmdEncoding.Encoding.GetString(bytes));
-        Assert.Equal(bytes.Count(b => b == '\n'), bytes.Count(b => b == '\r'));
+        Assert.That(CmdEncoding.Encoding.GetString(bytes), Does.Contain("表.exe"));
+        Assert.That(bytes.Count(b => b == '\r'), Is.EqualTo(bytes.Count(b => b == '\n')));
     }
 
     // 実際のcmd.exeで動かす確認
-    [Theory]
-    [InlineData(0, false, 0, true)]
-    [InlineData(-5, false, -5, false)]
-    [InlineData(3, true, 3, true)]
+    [TestCase(0, false, 0, true)]
+    [TestCase(-5, false, -5, false)]
+    [TestCase(3, true, 3, true)]
     public async Task 生成したcmdをcmd_exeで実行する(int childCode, bool continueOnError, int expected, bool secondRuns)
     {
         using var temp = new TempFolder("表 & 100%(");
@@ -46,12 +45,12 @@ public class CmdFileTests
         Files.Write(main, CmdGenerator.Generate(job));
         var (code, _) = await RunAsync(main);
         var logFile = Directory.GetFiles(Path.Combine(dir, "logs")).Single();
-        Assert.Matches(@"^サンプル & 100% \(全体\)!\.v2_\d{8}_\d{6}\.log$", Path.GetFileName(logFile)); // cmdと同じ名前になる
+        Assert.That(Path.GetFileName(logFile), Does.Match(@"^サンプル & 100% \(全体\)!\.v2_\d{8}_\d{6}\.log$")); // cmdと同じ名前になる
         var log = CmdEncoding.Encoding.GetString(File.ReadAllBytes(logFile));
-        Assert.Equal(expected, code);
-        Assert.Matches(@"ARG=\d{8}/1", log);
-        Assert.Contains("[1] 先 & 100% (テスト)!", log);
-        Assert.Equal(secondRuns, log.Contains("SECOND"));
+        Assert.That(code, Is.EqualTo(expected));
+        Assert.That(log, Does.Match(@"ARG=\d{8}/1"));
+        Assert.That(log, Does.Contain("[1] 先 & 100% (テスト)!"));
+        Assert.That(log.Contains("SECOND"), Is.EqualTo(secondRuns));
     }
 
     private static async Task<(int Code, string Output)> RunAsync(string cmd, string? path = null)
@@ -65,8 +64,8 @@ public class CmdFileTests
         };
         if (path != null) info.Environment["PATH"] = path;
         using var p = Process.Start(info)!;
-        var (output, error) = (p.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken), p.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken));
-        await p.WaitForExitAsync(TestContext.Current.CancellationToken);
+        var (output, error) = (p.StandardOutput.ReadToEndAsync(), p.StandardError.ReadToEndAsync());
+        await p.WaitForExitAsync();
         await error;
         return (p.ExitCode, await output);
     }
@@ -79,10 +78,9 @@ public class CmdFileTests
         return new Step { Name = "a", Path = path };
     }
 
-    [Theory]
-    [InlineData(5, 5)] // 最初の失敗の終了コードを返す
-    [InlineData(-1, -1)]
-    [InlineData(0, 7)]
+    [TestCase(5, 5)] // 最初の失敗の終了コードを返す
+    [TestCase(-1, -1)]
+    [TestCase(0, 7)]
     public async Task 失敗しても次へ進み最後に失敗の終了コードを返す(int code, int expected)
     {
         using var temp = new TempFolder("表 & 100%(^");
@@ -95,24 +93,24 @@ public class CmdFileTests
         var job = JobOf(Bat("first", code), Bat("second", 7), Leaves(dir, Path.Combine(dir, "a.cmd")));
         Files.Write(Path.Combine(dir, "job.cmd"), CmdGenerator.Generate(job));
         var (exit, output) = await RunAsync(Path.Combine(dir, "job.cmd"));
-        Assert.Equal(expected, exit);
-        Assert.True(File.Exists(Path.Combine(dir, "ran.txt")));
-        Assert.Contains("失敗しましたが継続します [2] second", output);
-        Assert.Contains("異常終了: 最後まで実行しました", output);
+        Assert.That(exit, Is.EqualTo(expected));
+        Assert.That(File.Exists(Path.Combine(dir, "ran.txt")), Is.True);
+        Assert.That(output, Does.Contain("失敗しましたが継続します [2] second"));
+        Assert.That(output, Does.Contain("異常終了: 最後まで実行しました"));
     }
 
-    [Fact]
+    [Test]
     public async Task すべて成功すれば0を返す()
     {
         using var temp = new TempFolder("表 & 100%(^");
         var dir = temp.Path;
         Files.Write(Path.Combine(dir, "job.cmd"), CmdGenerator.Generate(JobOf(Leaves(dir, Path.Combine(dir, "a.cmd")))));
         var (exit, output) = await RunAsync(Path.Combine(dir, "job.cmd"));
-        Assert.Equal(0, exit);
-        Assert.Contains("正常終了", output);
+        Assert.That(exit, Is.Zero);
+        Assert.That(output, Does.Contain("正常終了"));
     }
 
-    [Fact]
+    [Test]
     public async Task ログに書けなければexeを動かさずに失敗を返す()
     {
         using var temp = new TempFolder("表 & 100%(^");
@@ -121,12 +119,12 @@ public class CmdFileTests
         job.LogDir = Path.Combine(dir, "a.cmd", "logs"); // ファイルの中にはフォルダーを作れない
         Files.Write(Path.Combine(dir, "job.cmd"), CmdGenerator.Generate(job));
         var (code, output) = await RunAsync(Path.Combine(dir, "job.cmd"));
-        Assert.Equal(1, code);
-        Assert.Contains("ログに書けない", output);
-        Assert.False(File.Exists(Path.Combine(dir, "ran.txt")));
+        Assert.That(code, Is.EqualTo(1));
+        Assert.That(output, Does.Contain("ログに書けない"));
+        Assert.That(File.Exists(Path.Combine(dir, "ran.txt")), Is.False);
     }
 
-    [Fact]
+    [Test]
     public async Task 日付を取得できなければexeを動かさずに失敗を返す()
     {
         using var temp = new TempFolder("表 & 100%(^");
@@ -135,12 +133,12 @@ public class CmdFileTests
         job.Steps[0].Args = "{yyyyMMdd}";
         Files.Write(Path.Combine(dir, "job.cmd"), CmdGenerator.Generate(job));
         var (code, output) = await RunAsync(Path.Combine(dir, "job.cmd"), path: Environment.SystemDirectory); // PowerShellが見つからない
-        Assert.Equal(1, code);
-        Assert.Contains("日付を取得できない", output);
-        Assert.False(File.Exists(Path.Combine(dir, "ran.txt")));
+        Assert.That(code, Is.EqualTo(1));
+        Assert.That(output, Does.Contain("日付を取得できない"));
+        Assert.That(File.Exists(Path.Combine(dir, "ran.txt")), Is.False);
     }
 
-    [Fact]
+    [Test]
     public async Task 相対パスならフォルダーごと移しても動く()
     {
         using var temp = new TempFolder("表 & 100%(^");
@@ -151,12 +149,12 @@ public class CmdFileTests
         Files.Write(Path.Combine(dir, "pc", "jobs", "job.cmd"), CmdGenerator.Generate(job));
         Directory.Move(Path.Combine(dir, "pc"), Path.Combine(dir, "server"));
         var (code, _) = await RunAsync(Path.Combine(dir, "server", "jobs", "job.cmd"));
-        Assert.Equal(0, code);
-        Assert.Matches(@"^ARG=\[""x & y"" \d{4}/\d\d/\d\d\]", File.ReadAllText(Path.Combine(dir, "server", "bin", "ran.txt")));
-        Assert.Single(Directory.GetFiles(Path.Combine(dir, "server", "jobs", "logs")));
+        Assert.That(code, Is.Zero);
+        Assert.That(File.ReadAllText(Path.Combine(dir, "server", "bin", "ran.txt")), Does.Match(@"^ARG=\[""x & y"" \d{4}/\d\d/\d\d\]"));
+        Assert.That(Directory.GetFiles(Path.Combine(dir, "server", "jobs", "logs")), Has.Exactly(1).Items);
     }
 
-    [Fact]
+    [Test]
     public async Task テスト用のcmdは進み具合を伝える()
     {
         using var temp = new TempFolder("表 & 100%(^");
@@ -167,13 +165,13 @@ public class CmdFileTests
         var job = JobOf(new Step { Name = "見出し" }, ok, none);
         Files.Write(Path.Combine(dir, "test.cmd"), CmdGenerator.GenerateRun(job, [ok, none], testArgs: true));
         var (code, output) = await RunAsync(Path.Combine(dir, "test.cmd"));
-        Assert.Equal(9009, code);
-        Assert.Equal([new TestStarted(1), new TestSucceeded(1, "0"), new TestStarted(2), new TestFailed(2, "9009")],
-            output.Split("\r\n").Select(l => TestOutput.Parse(l).Progress).OfType<TestProgress>());
-        Assert.False(Directory.Exists(Path.Combine(dir, "logs")));
+        Assert.That(code, Is.EqualTo(9009));
+        Assert.That(output.Split("\r\n").Select(l => TestOutput.Parse(l).Progress).OfType<TestProgress>(),
+            Is.EqualTo(new TestProgress[] { new TestStarted(1), new TestSucceeded(1, "0"), new TestStarted(2), new TestFailed(2, "9009") }));
+        Assert.That(Directory.Exists(Path.Combine(dir, "logs")), Is.False);
     }
 
-    [Fact]
+    [Test]
     public async Task 実行中は置き換えられず最後まで正しく動く()
     {
         using var temp = new TempFolder("表 & 100%(^");
@@ -184,23 +182,23 @@ public class CmdFileTests
         var main = Path.Combine(dir, "100% & (x)!.cmd");
         var before = CmdGenerator.Generate(job);
         Files.Write(main, before);
-        Assert.False(Files.IsInUse(main));
+        Assert.That(Files.IsInUse(main), Is.False);
 
         var run = RunAsync(main + "\" \"b c");
-        for (var i = 0; i < 100 && !File.Exists(Path.Combine(dir, "started.txt")); i++) await Task.Delay(100, TestContext.Current.CancellationToken);
-        Assert.True(Files.IsInUse(main));
-        Assert.ThrowsAny<Exception>(() => Files.Write(main, "@exit /b 5\r\n"));
-        Assert.Equal(before, Files.Read(main));
-        Assert.False(File.Exists(main + ".tmp"));
+        for (var i = 0; i < 100 && !File.Exists(Path.Combine(dir, "started.txt")); i++) await Task.Delay(100);
+        Assert.That(Files.IsInUse(main), Is.True);
+        Assert.Catch<Exception>(() => Files.Write(main, "@exit /b 5\r\n"));
+        Assert.That(Files.Read(main), Is.EqualTo(before));
+        Assert.That(File.Exists(main + ".tmp"), Is.False);
 
         File.WriteAllText(Path.Combine(dir, "go.txt"), "");
-        Assert.Equal(0, (await run).Code);
-        Assert.StartsWith("ARG=[\"b c\"]", File.ReadAllText(Path.Combine(dir, "ran.txt")));
-        Assert.False(Files.IsInUse(main));
+        Assert.That((await run).Code, Is.Zero);
+        Assert.That(File.ReadAllText(Path.Combine(dir, "ran.txt")), Does.StartWith("ARG=[\"b c\"]"));
+        Assert.That(Files.IsInUse(main), Is.False);
         Files.Write(main, "@exit /b 5\r\n");
-        Assert.Equal(5, (await RunAsync(main)).Code);
+        Assert.That((await RunAsync(main)).Code, Is.EqualTo(5));
     }
 
-    [Fact]
-    public void まだないcmdは使用中ではない() => Assert.False(Files.IsInUse(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.cmd")));
+    [Test]
+    public void まだないcmdは使用中ではない() => Assert.That(Files.IsInUse(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.cmd")), Is.False);
 }

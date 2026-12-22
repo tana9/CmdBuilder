@@ -6,7 +6,7 @@ namespace CmdBuilder.Tests.Domain;
 
 public class JobCheckerTests
 {
-    [Fact]
+    [Test]
     public void チェックで問題を見つける()
     {
         var s = Exe("a😀");
@@ -14,90 +14,85 @@ public class JobCheckerTests
         s.TestArgs = "a&b";
         var m = JobChecker.Check(JobOf(s), null, null, _ => false, _ => true).Select(i => i.Message).ToList();
         foreach (var word in new[] { "Shift_JIS", "見つかりません", "閉じていません", "& |" })
-            Assert.Contains(m, x => x.Contains(word));
+            Assert.That(m.Any(x => x.Contains(word)), Is.True);
         var same = Exe("b", "/p");
-        Assert.Equal(["テスト引数が本番と同じです"], JobChecker.Check(JobOf(same), null, null, _ => true, _ => true).Select(i => i.Message));
+        Assert.That(JobChecker.Check(JobOf(same), null, null, _ => true, _ => true).Select(i => i.Message), Is.EqualTo(["テスト引数が本番と同じです"]));
         same.Args = same.TestArgs = ""; // 引数を使わないexeには、いつも出さない
-        Assert.Empty(JobChecker.Check(JobOf(same), null, null, _ => true, _ => true));
+        Assert.That(JobChecker.Check(JobOf(same), null, null, _ => true, _ => true), Is.Empty);
     }
 
-    [Fact]
+    [Test]
     public void 読み取れずに残った行は実行されないことを注意する()
     {
         var comment = new Step { Name = "前半の処理" };
         var unread = new Step { Name = Step.UnreadMark + "copy a b" };
-        var issue = Assert.Single(JobChecker.Check(JobOf(comment, unread), null, null, _ => true, _ => true));
-        Assert.Equal((unread, Severity.Warning), (issue.Step, issue.Severity));
+        var issue = JobChecker.Check(JobOf(comment, unread), null, null, _ => true, _ => true).Single();
+        Assert.That((issue.Step, issue.Severity), Is.EqualTo((unread, Severity.Warning)));
     }
 
-    [Theory]
-    [InlineData(@"bin\a.exe", @"D:\job", null)]
-    [InlineData(@"bin\none.exe", @"D:\job", "見つかりません")]
-    [InlineData(@"bin\a.exe", null, "先に設定ファイルを保存")]
-    [InlineData(@"%BIN%\a.exe", @"D:\job", "相対パスで指定")]
-    [InlineData(@"\bin\a.exe", @"D:\job", "相対パスで指定")]
-    [InlineData(@"%~dp0bin\a.exe", @"D:\job", "相対パスで指定")]
-    [InlineData(@"%1\a.exe", @"D:\job", "相対パスで指定")]
-    [InlineData(@"100%\..\bin\a.exe", @"D:\job", null)]
+    [TestCase(@"bin\a.exe", @"D:\job", null)]
+    [TestCase(@"bin\none.exe", @"D:\job", "見つかりません")]
+    [TestCase(@"bin\a.exe", null, "先に設定ファイルを保存")]
+    [TestCase(@"%BIN%\a.exe", @"D:\job", "相対パスで指定")]
+    [TestCase(@"\bin\a.exe", @"D:\job", "相対パスで指定")]
+    [TestCase(@"%~dp0bin\a.exe", @"D:\job", "相対パスで指定")]
+    [TestCase(@"%1\a.exe", @"D:\job", "相対パスで指定")]
+    [TestCase(@"100%\..\bin\a.exe", @"D:\job", null)]
     public void 相対パスはcmdの場所を基準に調べる(string path, string? folder, string? expected)
     {
         var s = Exe("a");
         s.Path = path;
         var issues = JobChecker.Check(JobOf(s), null, folder, f => f == @"D:\job\bin\a.exe", _ => true);
-        if (expected == null) Assert.Empty(issues);
-        else Assert.Contains(expected, Assert.Single(issues).Message);
+        if (expected == null) Assert.That(issues, Is.Empty);
+        else Assert.That(issues.Single().Message, Does.Contain(expected));
     }
 
-    [Theory]
-    [InlineData(@"bin\none.exe", Severity.Error)]
-    [InlineData(@"\\server\share\none.exe", Severity.Error)]
-    [InlineData("//server/share/none.exe", Severity.Error)]
-    [InlineData(@"D:\none.exe", Severity.Warning)] // 実行するサーバーにだけあるのかもしれない
+    [TestCase(@"bin\none.exe", Severity.Error)]
+    [TestCase(@"\\server\share\none.exe", Severity.Error)]
+    [TestCase("//server/share/none.exe", Severity.Error)]
+    [TestCase(@"D:\none.exe", Severity.Warning)] // 実行するサーバーにだけあるのかもしれない
     public void 見つからない実行ファイルはPCごとに違う場所でなければエラーにする(string path, Severity expected)
     {
         var s = Exe("a");
         s.Path = path;
-        Assert.Equal((expected, StepField.Path), JobChecker.Check(JobOf(s), null, @"\\server\job", _ => false, _ => true).Select(i => (i.Severity, i.Field)).Single());
+        Assert.That(JobChecker.Check(JobOf(s), null, @"\\server\job", _ => false, _ => true).Select(i => (i.Severity, i.Field)).Single(), Is.EqualTo((expected, StepField.Path)));
         s.Enabled = false; // 実行しない行では調べない
-        Assert.Empty(JobChecker.Check(JobOf(s), null, @"\\server\job", _ => false, _ => true));
+        Assert.That(JobChecker.Check(JobOf(s), null, @"\\server\job", _ => false, _ => true), Is.Empty);
     }
 
-    [Theory]
-    [InlineData("a.bat", "x^&y", Severity.Error)]
-    [InlineData("a.exe", "x^&y", Severity.Warning)]
-    [InlineData("a.bat", "\"x&y\"", null)]
+    [TestCase("a.bat", "x^&y", Severity.Error)]
+    [TestCase("a.exe", "x^&y", Severity.Warning)]
+    [TestCase("a.bat", "\"x&y\"", null)]
     public void バッチが動かなくなる引数はエラーにする(string file, string args, Severity? expected)
     {
         var s = Exe("a");
         (s.Path, s.Args) = (@"D:\" + file, args);
-        Assert.Equal(expected, JobChecker.Check(JobOf(s), null, null, _ => true, _ => true).SingleOrDefault()?.Severity);
+        Assert.That(JobChecker.Check(JobOf(s), null, null, _ => true, _ => true).SingleOrDefault()?.Severity, Is.EqualTo(expected));
     }
 
-    [Theory]
-    [InlineData("前半の処理", "", "", false, "")]
-    [InlineData("前半の処理", "/x", "", true, "実行ファイルが未指定です")]
-    [InlineData("前半の処理", "", "/t", true, "実行ファイルが未指定です")]
-    [InlineData(" ", "", "", true, "名前か実行ファイルを入力してください")]
+    [TestCase("前半の処理", "", "", false, "")]
+    [TestCase("前半の処理", "/x", "", true, "実行ファイルが未指定です")]
+    [TestCase("前半の処理", "", "/t", true, "実行ファイルが未指定です")]
+    [TestCase(" ", "", "", true, "名前か実行ファイルを入力してください")]
     public void 名前だけの行はコメントでほかの設定があれば指定し忘れとみなす(string name, string args, string test, bool isExe, string error)
     {
         var step = new Step { Name = name, Args = args, TestArgs = test };
-        Assert.Equal(isExe, step.IsExe);
+        Assert.That(step.IsExe, Is.EqualTo(isExe));
         var errors = JobChecker.Check(JobOf(step), null, null, _ => true, _ => true).Where(i => i.Severity == Severity.Error);
-        Assert.Equal(error, string.Join("/", errors.Select(i => i.Message)));
+        Assert.That(string.Join("/", errors.Select(i => i.Message)), Is.EqualTo(error));
     }
 
-    [Theory]
-    [InlineData("", true)]
-    [InlineData("logs", true)]
-    [InlineData(@"..\logs\100%", true)]
-    [InlineData(@"\\sv\share\logs", true)]
-    [InlineData(@"%TEMP%\logs", false)]
-    [InlineData(@"\logs", false)]
-    [InlineData("a\"b", false)]
+    [TestCase("", true)]
+    [TestCase("logs", true)]
+    [TestCase(@"..\logs\100%", true)]
+    [TestCase(@"\\sv\share\logs", true)]
+    [TestCase(@"%TEMP%\logs", false)]
+    [TestCase(@"\logs", false)]
+    [TestCase("a\"b", false)]
     public void 使えないログの出力先はエラーにする(string dir, bool ok)
     {
         var job = JobOf(Exe("a"));
         job.LogDir = dir;
-        Assert.Equal(ok, JobChecker.Check(job, null, null, _ => true, _ => true).Count == 0);
+        Assert.That(JobChecker.Check(job, null, null, _ => true, _ => true).Count == 0, Is.EqualTo(ok));
     }
 }

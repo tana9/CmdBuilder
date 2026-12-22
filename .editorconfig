@@ -1,4 +1,4 @@
-# 「dotnet new editorconfig」の標準設定。文字コード・改行・末尾の空白と XAML のインデントを追加し、合わない提案を1つ外している
+# 「dotnet new editorconfig」の標準設定。文字コード・改行・末尾の空白と XAML のインデントを追加し、合わない提案を2つ外している
 root = true
 
 # All files
@@ -392,3 +392,8 @@ dotnet_naming_style.s_camelcase.required_prefix = s_
 dotnet_naming_style.s_camelcase.required_suffix =
 dotnet_naming_style.s_camelcase.word_separator =
 dotnet_naming_style.s_camelcase.capitalization = camel_case
+
+[CmdBuilder.Tests/**.cs]
+
+# 操作と確認を順に進めるテストでは、途中で失敗したらそこで止めたいので、確認をまとめない
+dotnet_diagnostic.NUnit2045.severity = none

@@ -41,67 +41,66 @@ public class MainViewModelTests
 
     private static string Names(MainViewModel vm) => string.Concat(vm.Editor.Job.Steps.Select(s => s.Name));
 
-    [WpfFact]
+    [Test, Wpf]
     public void 追加と並べ替えと削除で選択がついてくる()
     {
         var vm = Create(null, @"D:\a.exe", @"D:\b.exe", @"D:\c.exe");
-        Assert.Equal("abc", Names(vm));
-        Assert.Equal("c", vm.Editor.SelectedStep!.Name);
+        Assert.That(Names(vm), Is.EqualTo("abc"));
+        Assert.That(vm.Editor.SelectedStep!.Name, Is.EqualTo("c"));
 
         vm.Steps.MoveUpCommand.Execute(null);
-        Assert.Equal("acb", Names(vm));
-        Assert.Equal("c", vm.Editor.SelectedStep.Name);
+        Assert.That(Names(vm), Is.EqualTo("acb"));
+        Assert.That(vm.Editor.SelectedStep.Name, Is.EqualTo("c"));
 
         vm.Steps.Drop([vm.Editor.Job.Steps[0]], 3);
-        Assert.Equal("cba", Names(vm));
+        Assert.That(Names(vm), Is.EqualTo("cba"));
         vm.Steps.Drop([vm.Editor.SelectedStep], 0);
-        Assert.Equal("acb", Names(vm));
+        Assert.That(Names(vm), Is.EqualTo("acb"));
 
         vm.Steps.DeleteCommand.Execute(null);
-        Assert.Equal("cb", Names(vm));
-        Assert.Equal("c", vm.Editor.SelectedStep.Name);
+        Assert.That(Names(vm), Is.EqualTo("cb"));
+        Assert.That(vm.Editor.SelectedStep.Name, Is.EqualTo("c"));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 元に戻すとやり直しで内容が戻る()
     {
         var vm = Create(null, @"D:\a.exe");
         vm.Editor.UndoCommand.Execute(null);
-        Assert.Empty(vm.Editor.Job.Steps);
-        Assert.Null(vm.Editor.SelectedStep);
-        Assert.Equal("無題 - CmdBuilder", vm.File.Title);
+        Assert.That(vm.Editor.Job.Steps, Is.Empty);
+        Assert.That(vm.Editor.SelectedStep, Is.Null);
+        Assert.That(vm.File.Title, Is.EqualTo("無題 - CmdBuilder"));
 
         vm.Editor.RedoCommand.Execute(null);
-        Assert.Equal("a", vm.Editor.SelectedStep!.Name);
-        Assert.Equal("● 無題 - CmdBuilder", vm.File.Title);
+        Assert.That(vm.Editor.SelectedStep!.Name, Is.EqualTo("a"));
+        Assert.That(vm.File.Title, Is.EqualTo("● 無題 - CmdBuilder"));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 入力が落ち着くとプレビューと問題に反映する()
     {
         var vm = Create(null, @"D:\a.exe");
         vm.Editor.SelectedStep!.Args = "/x \"abc";
-        for (var i = 0; i < 100 && !vm.Review.Issues.Any(x => x.IsError); i++) await Task.Delay(50, TestContext.Current.CancellationToken);
-        Assert.Contains("\"%CB_EXE%\" /x", vm.Review.Preview);
-        var issue = Assert.Single(vm.Review.Issues, x => x.IsError);
+        for (var i = 0; i < 100 && !vm.Review.Issues.Any(x => x.IsError); i++) await Task.Delay(50);
+        Assert.That(vm.Review.Preview, Does.Contain("\"%CB_EXE%\" /x"));
+        var issue = vm.Review.Issues.Single(x => x.IsError);
 
         AddComment(vm);
         vm.Review.GoToIssueCommand.Execute(issue);
-        Assert.Equal("a", vm.Editor.SelectedStep!.Name);
+        Assert.That(vm.Editor.SelectedStep!.Name, Is.EqualTo("a"));
     }
 
-    [Theory]
-    [InlineData("処理A", "処理A", "", "")]
-    [InlineData("処理A\r\n補足1\r\n補足2", "処理A", "補足1", "補足1\n補足2")]
-    [InlineData("処理A\r\n", "処理A", "", "")]
-    [InlineData("\r\n", "(名前なし)", "", "")]
+    [TestCase("処理A", "処理A", "", "")]
+    [TestCase("処理A\r\n補足1\r\n補足2", "処理A", "補足1", "補足1\n補足2")]
+    [TestCase("処理A\r\n", "処理A", "", "")]
+    [TestCase("\r\n", "(名前なし)", "", "")]
     public void 名前の1行目を見出しにし2行目からを補足にする(string name, string title, string note, string notes)
     {
         var step = new StepViewModel { Name = name };
-        Assert.Equal((name, title, note, notes), (step.Name, step.ListName, step.Note, step.Notes)); // 入力の途中の改行は消さない
+        Assert.That((step.Name, step.ListName, step.Note, step.Notes), Is.EqualTo((name, title, note, notes))); // 入力の途中の改行は消さない
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 落とした場所とファイルの種類で受け取り方を変える()
     {
         using var temp = new TempFolder();
@@ -109,20 +108,20 @@ public class MainViewModelTests
         var vm = Create(null, @"D:\a.exe");
         _files.Folders = path => path == dir;
         bool Can(DropArea area, params string[] files) => vm.DropCommand.CanExecute(new DroppedFiles(files, area));
-        foreach (var area in Enum.GetValues<DropArea>()) Assert.True(Can(area, @"D:\job.toml") && Can(area, dir));
-        Assert.Equal((false, true), (Can(DropArea.Other, "b.exe"), Can(DropArea.Other, "b.cmd")));
-        Assert.Equal((false, false), (Can(DropArea.StepList, "b.exe"), Can(DropArea.StepList, "b.cmd"))); // 位置が分かる一覧に任せる
-        Assert.Equal((true, true, false), (Can(DropArea.ExeFile, "b.exe"), Can(DropArea.ExeFile, "b.cmd"), Can(DropArea.ExeFile, "b.txt")));
-        Assert.False(Can(DropArea.ExeFile, "b.exe", "c.exe"));
+        foreach (var area in Enum.GetValues<DropArea>()) Assert.That(Can(area, @"D:\job.toml") && Can(area, dir), Is.True);
+        Assert.That((Can(DropArea.Other, "b.exe"), Can(DropArea.Other, "b.cmd")), Is.EqualTo((false, true)));
+        Assert.That((Can(DropArea.StepList, "b.exe"), Can(DropArea.StepList, "b.cmd")), Is.EqualTo((false, false))); // 位置が分かる一覧に任せる
+        Assert.That((Can(DropArea.ExeFile, "b.exe"), Can(DropArea.ExeFile, "b.cmd"), Can(DropArea.ExeFile, "b.txt")), Is.EqualTo((true, true, false)));
+        Assert.That(Can(DropArea.ExeFile, "b.exe", "c.exe"), Is.False);
 
         vm.DropCommand.Execute(new DroppedFiles([@"D:\b.bat"], DropArea.ExeFile));
-        Assert.Equal(@"D:\b.bat", Assert.Single(vm.Editor.Job.Steps).Path);
+        Assert.That(vm.Editor.Job.Steps.Single().Path, Is.EqualTo(@"D:\b.bat"));
 
         vm.Editor.CanEdit = false; // 実行中
-        Assert.False(Can(DropArea.Other, @"D:\job.toml"));
+        Assert.That(Can(DropArea.Other, @"D:\job.toml"), Is.False);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 行を選ぶと生成されるcmdのその部分を示す()
     {
         var vm = Create(null, @"D:\a.exe", @"D:\b.exe");
@@ -132,28 +131,28 @@ public class MainViewModelTests
         string First() => vm.Review.Preview.Split("\r\n")[vm.Review.SelectedLines!.First];
 
         vm.Editor.SelectAt(0);
-        Assert.Equal(("rem [1] a", 1), (First(), reveals));
+        Assert.That((First(), reveals), Is.EqualTo(("rem [1] a", 1)));
         vm.Editor.SelectedStep!.Args = "/x"; // 編集では、見ている所を動かさない
         vm.Editor.Commit();
-        Assert.Equal(1, reveals);
+        Assert.That(reveals, Is.EqualTo(1));
 
         vm.Editor.SelectedStep!.Name += "\n補足";
         vm.Editor.SelectAt(1);
-        Assert.Equal(("rem [2] b", 2), (First(), reveals));
+        Assert.That((First(), reveals), Is.EqualTo(("rem [2] b", 2)));
         vm.Editor.Commit(); // 前の行が増えて位置がずれたら、見失わないようにする
-        Assert.Equal(("rem [2] b", 3), (First(), reveals));
+        Assert.That((First(), reveals), Is.EqualTo(("rem [2] b", 3)));
 
         AddComment(vm); // 追加した行は、cmdに入ってから示す
         await Until(() => vm.Review.SelectedLines != null && First() == $"rem ■ {vm.Editor.SelectedStep!.Name}".TrimEnd());
-        Assert.Equal(4, reveals);
+        Assert.That(reveals, Is.EqualTo(4));
 
         vm.Editor.Show(Samples.JobOf(Samples.Exe("x"))); // 開いた直後は、先頭の「処理の流れ」を見せたままにする
-        Assert.Equal(("rem [1] x", 4), (First(), reveals));
+        Assert.That((First(), reveals), Is.EqualTo(("rem [1] x", 4)));
         vm.Editor.Show(new Job());
-        Assert.Null(vm.Review.SelectedLines);
+        Assert.That(vm.Review.SelectedLines, Is.Null);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task ファイルの確認を待つ間も分かる問題を先に出す()
     {
         using var answer = new ManualResetEventSlim();
@@ -162,19 +161,19 @@ public class MainViewModelTests
         try
         {
             await Until(() => vm.Review.IsChecking);
-            Assert.Equal("問題 (エラー 1) ファイルを確認中...", vm.Review.IssueSummary);
-            Assert.True(vm.Editor.Job.Steps[1].Issues.HasError);
-            Assert.False(vm.Editor.Job.Steps[0].Issues.HasWarning);
+            Assert.That(vm.Review.IssueSummary, Is.EqualTo("問題 (エラー 1) ファイルを確認中..."));
+            Assert.That(vm.Editor.Job.Steps[1].Issues.HasError, Is.True);
+            Assert.That(vm.Editor.Job.Steps[0].Issues.HasWarning, Is.False);
         }
         finally { answer.Set(); }
         await Until(() => !vm.Review.IsChecking);
-        Assert.Equal("問題 (エラー 1・注意 1)", vm.Review.IssueSummary);
-        Assert.Equal((1, 1), (vm.Review.ErrorCount, vm.Review.WarningCount));
-        Assert.Equal([Severity.Error, Severity.Warning], vm.Review.Issues.Select(i => i.Severity)); // 大事なものを上に出す
-        Assert.True(vm.Editor.Job.Steps[0].Issues.HasWarning);
+        Assert.That(vm.Review.IssueSummary, Is.EqualTo("問題 (エラー 1・注意 1)"));
+        Assert.That((vm.Review.ErrorCount, vm.Review.WarningCount), Is.EqualTo((1, 1)));
+        Assert.That(vm.Review.Issues.Select(i => i.Severity), Is.EqualTo([Severity.Error, Severity.Warning])); // 大事なものを上に出す
+        Assert.That(vm.Editor.Job.Steps[0].Issues.HasWarning, Is.True);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 問題を行と入力欄に分けて出し直すと消える()
     {
         var vm = Create(null, @"D:\a.exe");
@@ -182,21 +181,21 @@ public class MainViewModelTests
         step.Args = "a&b";
         step.WorkDir = "%X%";
         await Until(() => step.Issues.HasError);
-        Assert.False(step.Issues.Args!.IsError);
-        Assert.True(step.Issues.WorkDir!.IsError);
-        Assert.Null(step.Issues.Path);
-        Assert.Null(step.Issues.TestArgs); // 空なだけなら印を付けない
+        Assert.That(step.Issues.Args!.IsError, Is.False);
+        Assert.That(step.Issues.WorkDir!.IsError, Is.True);
+        Assert.That(step.Issues.Path, Is.Null);
+        Assert.That(step.Issues.TestArgs, Is.Null); // 空なだけなら印を付けない
 
-        Assert.True(vm.Review.HasIssues);
+        Assert.That(vm.Review.HasIssues, Is.True);
         vm.SelectedTab = 1;
         (step.Args, step.WorkDir) = ("", "");
         await Until(() => step.Issues.Summary == "");
-        Assert.False(step.Issues.HasWarning);
-        Assert.False(vm.Review.HasIssues);
-        Assert.Equal(0, vm.SelectedTab); // 消えたタブを選んだままにしない
+        Assert.That(step.Issues.HasWarning, Is.False);
+        Assert.That(vm.Review.HasIssues, Is.False);
+        Assert.That(vm.SelectedTab, Is.Zero); // 消えたタブを選んだままにしない
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 更新の注意は本番のcmdに関わるときだけ出す()
     {
         using var temp = new TempFolder();
@@ -206,33 +205,33 @@ public class MainViewModelTests
         (vm.Editor.Job.Steps[1].Args, vm.Editor.Job.Steps[1].TestArgs) = ("/x", "/x"); // 本番と同じ
         _dialogs.File = Path.Combine(dir, "out.toml");
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Empty(_dialogs.Questions);
-        Assert.Single(_files.Written);
+        Assert.That(_dialogs.Questions, Is.Empty);
+        Assert.That(_files.Written, Has.Exactly(1).Items);
 
         vm.Editor.Job.Steps.Add(new StepViewModel { Name = Step.UnreadMark + "copy a b" });
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        var question = Assert.Single(_dialogs.Questions); // 注意点と変わる行を1回で見せる
-        Assert.Contains("copy a b", question);
-        Assert.Contains("無効のステップ 1件: a", question);
-        Assert.DoesNotContain("テスト引数", question);
-        Assert.NotEmpty(_dialogs.Changes);
-        Assert.True(_dialogs.Careful);
+        var question = _dialogs.Questions.Single(); // 注意点と変わる行を1回で見せる
+        Assert.That(question, Does.Contain("copy a b"));
+        Assert.That(question, Does.Contain("無効のステップ 1件: a"));
+        Assert.That(question, Does.Not.Contain("テスト引数"));
+        Assert.That(_dialogs.Changes, Is.Not.Empty);
+        Assert.That(_dialogs.Careful, Is.True);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task テストの確認に引数が空か本番と同じ行を出す()
     {
         var vm = Create(null, @"D:\a.exe", @"D:\b.exe", @"D:\c.exe");
         vm.Editor.Job.Steps[1].Args = "/prod";
         (vm.Editor.Job.Steps[2].Args, vm.Editor.Job.Steps[2].TestArgs) = ("/x", "/x");
         await vm.Tests.TestAllCommand.ExecuteAsync(null);
-        var question = Assert.Single(_dialogs.Questions);
-        Assert.Contains("a: テスト引数が空なので、引数なしで動きます(本番と同じ)\n", question);
-        Assert.Contains("b: テスト引数が空なので、引数なしで動きます\n", question);
-        Assert.Contains("c: テスト引数が本番と同じです", question);
+        var question = _dialogs.Questions.Single();
+        Assert.That(question, Does.Contain("a: テスト引数が空なので、引数なしで動きます(本番と同じ)\n"));
+        Assert.That(question, Does.Contain("b: テスト引数が空なので、引数なしで動きます\n"));
+        Assert.That(question, Does.Contain("c: テスト引数が本番と同じです"));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 本番の引数でも確かめてから実行できる()
     {
         var runner = new FakeRunner();
@@ -242,24 +241,24 @@ public class MainViewModelTests
         Select(vm, 0);
         _dialogs.Answer = false;
         await vm.Tests.RunSelectedCommand.ExecuteAsync(null);
-        Assert.Null(runner.Content);
-        var question = Assert.Single(_dialogs.Questions);
-        Assert.Contains("本番の引数で", question);
-        Assert.Contains(@"D:\a.exe /prod", question);
-        Assert.Contains("a: 無効にしている行です", question);
-        Assert.DoesNotContain("テスト引数", question);
+        Assert.That(runner.Content, Is.Null);
+        var question = _dialogs.Questions.Single();
+        Assert.That(question, Does.Contain("本番の引数で"));
+        Assert.That(question, Does.Contain(@"D:\a.exe /prod"));
+        Assert.That(question, Does.Contain("a: 無効にしている行です"));
+        Assert.That(question, Does.Not.Contain("テスト引数"));
 
         _dialogs.Answer = true;
         await vm.Tests.RunSelectedCommand.ExecuteAsync(null);
-        Assert.Contains("\"%CB_EXE%\" /prod\r\n", runner.Content);
-        Assert.DoesNotContain("/test", runner.Content);
+        Assert.That(runner.Content, Does.Contain("\"%CB_EXE%\" /prod\r\n"));
+        Assert.That(runner.Content, Does.Not.Contain("/test"));
 
         await vm.Tests.RunAllCommand.ExecuteAsync(null);
-        Assert.Contains("b.exe", runner.Content);
-        Assert.DoesNotContain("a.exe", runner.Content);
+        Assert.That(runner.Content, Does.Contain("b.exe"));
+        Assert.That(runner.Content, Does.Not.Contain("a.exe"));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 使えなくなった終了コードの指定があれば開いたときに知らせる()
     {
         using var temp = new TempFolder();
@@ -267,72 +266,72 @@ public class MainViewModelTests
         var file = Path.Combine(dir, "job.toml");
         File.WriteAllText(file, "[[step]]\nname = 'a'\npath = 'D:\\a.exe'\nsuccess_codes = [0, 1]\n");
         Create().File.Open(file);
-        Assert.Contains("a: 0, 1", Assert.Single(_dialogs.Infos));
+        Assert.That(_dialogs.Infos.Single(), Does.Contain("a: 0, 1"));
     }
 
     private static async Task Until(Func<bool> condition)
     {
-        for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(25, TestContext.Current.CancellationToken);
-        Assert.True(condition());
+        for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(25);
+        Assert.That(condition(), Is.True);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void ネットワークドライブは確認してUNCにする()
     {
-        Assert.Equal(@"\\sv\share\a.exe", Create(null, @"Z:\a.exe").Editor.SelectedStep!.Path);
+        Assert.That(Create(null, @"Z:\a.exe").Editor.SelectedStep!.Path, Is.EqualTo(@"\\sv\share\a.exe"));
         _dialogs.Answer = false;
-        Assert.Equal(@"Z:\a.exe", Create(null, @"Z:\a.exe").Editor.SelectedStep!.Path);
+        Assert.That(Create(null, @"Z:\a.exe").Editor.SelectedStep!.Path, Is.EqualTo(@"Z:\a.exe"));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 貼り付けた複数行のパスを選択行の次に追加する()
     {
         var vm = Create(null, @"D:\a.exe", @"D:\z.exe");
         vm.Editor.SelectedStep = vm.Editor.Job.Steps[0];
         _clipboard.Text = "\"D:\\my app\\b.exe\"\r\n\r\n  D:\\c.BAT  \n";
         vm.Steps.PasteCommand.Execute(null);
-        Assert.Equal("abcz", Names(vm));
-        Assert.Equal(@"D:\my app\b.exe", vm.Editor.Job.Steps[1].Path);
-        Assert.Equal(@"D:\c.BAT", vm.Editor.SelectedStep!.Path);
-        Assert.Empty(_dialogs.Errors);
+        Assert.That(Names(vm), Is.EqualTo("abcz"));
+        Assert.That(vm.Editor.Job.Steps[1].Path, Is.EqualTo(@"D:\my app\b.exe"));
+        Assert.That(vm.Editor.SelectedStep!.Path, Is.EqualTo(@"D:\c.BAT"));
+        Assert.That(_dialogs.Errors, Is.Empty);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void コピーしたファイルは文字より優先して貼り付ける()
     {
         var vm = Create();
         _clipboard.Files = [@"D:\a.exe"];
         _clipboard.Text = @"D:\b.exe";
         vm.Steps.PasteCommand.Execute(null);
-        Assert.Equal("a", Names(vm));
+        Assert.That(Names(vm), Is.EqualTo("a"));
     }
 
-    [WpfTheory]
-    [InlineData("")]
-    [InlineData("ただの文章")]
+    [Wpf]
+    [TestCase("")]
+    [TestCase("ただの文章")]
     public void パスでないものの貼り付けは断る(string text)
     {
         var vm = Create();
         _clipboard.Text = text;
         vm.Steps.PasteCommand.Execute(null);
-        Assert.Empty(vm.Editor.Job.Steps);
-        Assert.Single(_dialogs.Errors);
+        Assert.That(vm.Editor.Job.Steps, Is.Empty);
+        Assert.That(_dialogs.Errors, Has.Exactly(1).Items);
     }
 
-    [Fact]
+    [Test]
     public void 実行ファイル欄に貼った引用符は外す()
-        => Assert.Equal(@"D:\my app\a.exe", new StepViewModel { Path = "\"D:\\my app\\a.exe\"" }.Path);
+        => Assert.That(new StepViewModel { Path = "\"D:\\my app\\a.exe\"" }.Path, Is.EqualTo(@"D:\my app\a.exe"));
 
-    [WpfFact]
+    [Test, Wpf]
     public void 対象外のファイルのドロップは断る()
     {
         var vm = Create();
         vm.DropFiles([@"D:\a.bat", @"D:\b.txt"], 0);
-        Assert.Equal("a", Names(vm));
-        Assert.Single(_dialogs.Errors);
+        Assert.That(Names(vm), Is.EqualTo("a"));
+        Assert.That(_dialogs.Errors, Has.Exactly(1).Items);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 保存すると未保存の印が消え開き直せる()
     {
         using var temp = new TempFolder();
@@ -340,12 +339,12 @@ public class MainViewModelTests
         var vm = Create(null, @"D:\a.exe");
         _dialogs.File = Path.Combine(dir, "job.toml");
         vm.File.SaveCommand.Execute(null);
-        Assert.Equal("job.toml - CmdBuilder", vm.File.Title);
+        Assert.That(vm.File.Title, Is.EqualTo("job.toml - CmdBuilder"));
         vm.File.NewCommand.Execute(null);
-        Assert.Empty(_dialogs.Questions);
-        Assert.Empty(vm.Editor.Job.Steps);
+        Assert.That(_dialogs.Questions, Is.Empty);
+        Assert.That(vm.Editor.Job.Steps, Is.Empty);
         vm.File.OpenCommand.Execute(null);
-        Assert.Equal("a", Names(vm));
+        Assert.That(Names(vm), Is.EqualTo("a"));
     }
 
     /// <summary>行aを保存した状態から、エディターで名前をbに書き換える。</summary>
@@ -362,11 +361,11 @@ public class MainViewModelTests
     private static void Rewrite(string file, string from, string to)
     {
         var text = File.ReadAllText(file);
-        Assert.Contains(from, text);
+        Assert.That(text, Does.Contain(from));
         File.WriteAllText(file, text.Replace(from, to));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task ほかで変わった設定ファイルを読み込み直し元に戻せる()
     {
         using var temp = new TempFolder();
@@ -374,23 +373,23 @@ public class MainViewModelTests
         var (vm, _) = await EditOutside(dir);
         _dialogs.IsOpen = true; // 確認画面を閉じるまで待つ
         await vm.Outside.CheckCommand.ExecuteAsync(null);
-        Assert.Equal("a", Names(vm));
+        Assert.That(Names(vm), Is.EqualTo("a"));
 
         _dialogs.IsOpen = false;
         await vm.Outside.CheckCommand.ExecuteAsync(null);
-        Assert.Equal("b", Names(vm));
-        Assert.Equal("job.toml - CmdBuilder", vm.File.Title);
-        Assert.Empty(_dialogs.Questions);
-        Assert.Contains("読み込みました", vm.Notice.Message);
+        Assert.That(Names(vm), Is.EqualTo("b"));
+        Assert.That(vm.File.Title, Is.EqualTo("job.toml - CmdBuilder"));
+        Assert.That(_dialogs.Questions, Is.Empty);
+        Assert.That(vm.Notice.Message, Does.Contain("読み込みました"));
 
         vm.Editor.UndoCommand.Execute(null);
-        Assert.Equal("a", Names(vm));
-        Assert.StartsWith("●", vm.File.Title);
+        Assert.That(Names(vm), Is.EqualTo("a"));
+        Assert.That(vm.File.Title, Does.StartWith("●"));
     }
 
-    [WpfTheory]
-    [InlineData(true, "b")]
-    [InlineData(false, "a")]
+    [Wpf]
+    [TestCase(true, "b")]
+    [TestCase(false, "a")]
     public async Task 未保存の変更があればどちらを残すか尋ねる(bool reload, string name)
     {
         using var temp = new TempFolder();
@@ -399,16 +398,16 @@ public class MainViewModelTests
         _dialogs.Answer = reload;
         await vm.Outside.CheckCommand.ExecuteAsync(null);
         await vm.Outside.CheckCommand.ExecuteAsync(null); // 一度答えたら、もう尋ねない
-        Assert.Single(_dialogs.Questions);
-        Assert.Equal(name, Names(vm));
-        Assert.Equal(!reload, vm.File.Title.StartsWith('●'));
+        Assert.That(_dialogs.Questions, Has.Exactly(1).Items);
+        Assert.That(Names(vm), Is.EqualTo(name));
+        Assert.That(vm.File.Title.StartsWith('●'), Is.EqualTo(!reload));
 
         await vm.File.SaveCommand.ExecuteAsync(null);
-        Assert.Single(_dialogs.Questions);
-        Assert.Contains($"name = '{name}'", File.ReadAllText(file));
+        Assert.That(_dialogs.Questions, Has.Exactly(1).Items);
+        Assert.That(File.ReadAllText(file), Does.Contain($"name = '{name}'"));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task コメントだけの変更では尋ねず画面の変更も残す()
     {
         using var temp = new TempFolder();
@@ -419,12 +418,12 @@ public class MainViewModelTests
         vm.Editor.SelectedStep!.Args = "/x";
         File.AppendAllText(_dialogs.File, "\n# メモ\n");
         await vm.Outside.CheckCommand.ExecuteAsync(null);
-        Assert.Equal("/x", vm.Editor.SelectedStep.Args);
-        Assert.StartsWith("●", vm.File.Title);
-        Assert.Empty(_dialogs.Questions);
+        Assert.That(vm.Editor.SelectedStep.Args, Is.EqualTo("/x"));
+        Assert.That(vm.File.Title, Does.StartWith("●"));
+        Assert.That(_dialogs.Questions, Is.Empty);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 書き方に誤りがあれば画面を残して1回だけ知らせる()
     {
         using var temp = new TempFolder();
@@ -434,15 +433,15 @@ public class MainViewModelTests
         File.WriteAllText(file, good + "\n[[step");
         await vm.Outside.CheckCommand.ExecuteAsync(null);
         await vm.Outside.CheckCommand.ExecuteAsync(null);
-        Assert.Contains("TOMLの書式", Assert.Single(_dialogs.Errors));
-        Assert.Equal("a", Names(vm));
+        Assert.That(_dialogs.Errors.Single(), Does.Contain("TOMLの書式"));
+        Assert.That(Names(vm), Is.EqualTo("a"));
 
         File.WriteAllText(file, good);
         await vm.Outside.CheckCommand.ExecuteAsync(null);
-        Assert.Equal("b", Names(vm));
+        Assert.That(Names(vm), Is.EqualTo("b"));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task ほかで変わった設定ファイルは確認なしに上書きしない()
     {
         using var temp = new TempFolder();
@@ -450,16 +449,16 @@ public class MainViewModelTests
         var (vm, file) = await EditOutside(dir);
         _dialogs.Answer = false;
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Contains("ほかで変更されています", _dialogs.Questions[^1]);
-        Assert.Contains("name = 'b'", File.ReadAllText(file));
-        Assert.Empty(_files.Written);
+        Assert.That(_dialogs.Questions[^1], Does.Contain("ほかで変更されています"));
+        Assert.That(File.ReadAllText(file), Does.Contain("name = 'b'"));
+        Assert.That(_files.Written, Is.Empty);
 
         _dialogs.Answer = true;
         await vm.File.SaveCommand.ExecuteAsync(null);
-        Assert.Contains("name = 'a'", File.ReadAllText(file));
+        Assert.That(File.ReadAllText(file), Does.Contain("name = 'a'"));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 控えから戻したあともほかでの変更に気づく()
     {
         using var temp = new TempFolder();
@@ -468,13 +467,13 @@ public class MainViewModelTests
         _drafts.Abandoned.Add(new("1", _drafts.Current!, DateTime.Now));
         var next = Create();
         next.Drafts.OfferRestore();
-        Assert.Equal("a", Names(next));
+        Assert.That(Names(next), Is.EqualTo("a"));
         await next.Outside.CheckCommand.ExecuteAsync(null);
-        Assert.Equal("b", Names(next));
-        Assert.Contains("どちらを使いますか", _dialogs.Questions[^1]);
+        Assert.That(Names(next), Is.EqualTo("b"));
+        Assert.That(_dialogs.Questions[^1], Does.Contain("どちらを使いますか"));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 設定ファイルを選んだ状態でフォルダーを開く()
     {
         using var temp = new TempFolder();
@@ -482,34 +481,34 @@ public class MainViewModelTests
         OnlyFolder(dir);
         var vm = Create(null, @"D:\a.exe");
         await vm.JobFolder.OpenCommand.ExecuteAsync(null);
-        Assert.Contains("先に保存", Assert.Single(_dialogs.Errors));
+        Assert.That(_dialogs.Errors.Single(), Does.Contain("先に保存"));
 
         // 場所を決めただけなら、フォルダーだけを開く
         var file = Path.Combine(dir, "job.toml");
         vm.File.SaveLocation.Input = file;
         await vm.File.ApplyLocationCommand.ExecuteAsync(null);
         await vm.JobFolder.OpenCommand.ExecuteAsync(null);
-        Assert.Equal([dir], _folders.Opened);
-        Assert.Empty(_folders.Selected);
+        Assert.That(_folders.Opened, Is.EqualTo([dir]));
+        Assert.That(_folders.Selected, Is.Empty);
 
         await vm.File.SaveCommand.ExecuteAsync(null);
         vm.Editor.SelectedStep!.Args = "/x";
         vm.Editor.Commit();
         await vm.JobFolder.OpenCommand.ExecuteAsync(null);
-        Assert.Equal([file], _folders.Selected);
-        Assert.True(vm.File.IsDirty); // 開くだけなので、保存も確認もしない
-        Assert.Empty(_dialogs.Questions);
+        Assert.That(_folders.Selected, Is.EqualTo([file]));
+        Assert.That(vm.File.IsDirty, Is.True); // 開くだけなので、保存も確認もしない
+        Assert.That(_dialogs.Questions, Is.Empty);
     }
-    [WpfFact]
+    [Test, Wpf]
     public void 保存の確認を取り消すと閉じない()
     {
         var vm = Create(null, @"D:\a.exe");
-        Assert.False(vm.ConfirmClose());
+        Assert.That(vm.ConfirmClose(), Is.False);
         _dialogs.SaveAnswer = false;
-        Assert.True(vm.ConfirmClose());
+        Assert.That(vm.ConfirmClose(), Is.True);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task エラーがなければcmdを更新する()
     {
         using var temp = new TempFolder();
@@ -517,18 +516,18 @@ public class MainViewModelTests
         var vm = Create(null, "a.exe");
         _dialogs.File = Path.Combine(dir, "out.toml");
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Empty(_files.Written);
-        Assert.False(File.Exists(_dialogs.File));
-        Assert.Contains("絶対パス", Assert.Single(_dialogs.Errors));
+        Assert.That(_files.Written, Is.Empty);
+        Assert.That(File.Exists(_dialogs.File), Is.False);
+        Assert.That(_dialogs.Errors.Single(), Does.Contain("絶対パス"));
 
         vm.Editor.SelectedStep!.Path = @"D:\a.exe";
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Contains("\"CB_EXE=D:\\a.exe\"", _files.Written[Path.Combine(dir, "out.cmd")]);
-        Assert.Contains("out.cmd", vm.Notice.Message);
-        Assert.Empty(_dialogs.Infos);
+        Assert.That(_files.Written[Path.Combine(dir, "out.cmd")], Does.Contain("\"CB_EXE=D:\\a.exe\""));
+        Assert.That(vm.Notice.Message, Does.Contain("out.cmd"));
+        Assert.That(_dialogs.Infos, Is.Empty);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 設定ファイルを落として開きexeを足して同じ場所のcmdを更新する()
     {
         using var temp = new TempFolder();
@@ -537,22 +536,22 @@ public class MainViewModelTests
         var cmd = Path.Combine(dir, "サンプル.cmd");
         _dialogs.File = toml;
         await Create(null, @"D:\a.exe").Output.UpdateCmdCommand.ExecuteAsync(null); // 未保存なら保存先を尋ねる
-        Assert.Contains("a.exe", _files.Written[cmd]);
+        Assert.That(_files.Written[cmd], Does.Contain("a.exe"));
 
         _dialogs.File = null; // 2回目からは尋ねない
         var vm = Create();
         vm.DropFiles([toml], 0);
-        Assert.Equal("a", Names(vm));
+        Assert.That(Names(vm), Is.EqualTo("a"));
         vm.DropFiles([@"D:\b.exe"], 1);
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
 
-        Assert.Contains("b.exe", _files.Written[cmd]);
-        Assert.Contains("b.exe", File.ReadAllText(toml));
-        Assert.Equal("サンプル.toml - CmdBuilder", vm.File.Title);
-        Assert.Empty(_dialogs.Errors);
+        Assert.That(_files.Written[cmd], Does.Contain("b.exe"));
+        Assert.That(File.ReadAllText(toml), Does.Contain("b.exe"));
+        Assert.That(vm.File.Title, Is.EqualTo("サンプル.toml - CmdBuilder"));
+        Assert.That(_dialogs.Errors, Is.Empty);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 生成したcmdを落とすか開くと対の設定ファイルを開く()
     {
         using var temp = new TempFolder();
@@ -563,72 +562,72 @@ public class MainViewModelTests
 
         var vm = Create();
         vm.DropFiles([cmd], 0);
-        Assert.Equal("a", Names(vm));
-        Assert.Equal("job.toml - CmdBuilder", vm.File.Title);
-        Assert.Contains("job.cmd の元の設定ファイル", vm.Notice.Message);
+        Assert.That(Names(vm), Is.EqualTo("a"));
+        Assert.That(vm.File.Title, Is.EqualTo("job.toml - CmdBuilder"));
+        Assert.That(vm.Notice.Message, Does.Contain("job.cmd の元の設定ファイル"));
 
         vm = Create();
         _dialogs.File = cmd;
         vm.File.OpenCommand.Execute(null);
-        Assert.Equal("job.toml - CmdBuilder", vm.File.Title);
-        Assert.Empty(_dialogs.Questions);
-        Assert.Empty(_dialogs.Errors);
+        Assert.That(vm.File.Title, Is.EqualTo("job.toml - CmdBuilder"));
+        Assert.That(_dialogs.Questions, Is.Empty);
+        Assert.That(_dialogs.Errors, Is.Empty);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 手書きのcmdの隣に設定ファイルがあればどちらを開くか選べる()
     {
         using var temp = new TempFolder();
         var dir = temp.Path;
         var (toml, cmd) = (Path.Combine(dir, "job.toml"), Path.Combine(dir, "job.cmd"));
-        Assert.True(Create(null, @"D:\a.exe").File.SaveTo(toml));
+        Assert.That(Create(null, @"D:\a.exe").File.SaveTo(toml), Is.True);
         _files.Written[cmd] = @"D:\b.exe";
         var vm = Create();
         _dialogs.CmdAnswer = CmdUse.OpenJob;
         vm.DropFiles([cmd], 0);
-        Assert.Equal(toml, _dialogs.OfferedJob);
-        Assert.Equal("a", Names(vm));
+        Assert.That(_dialogs.OfferedJob, Is.EqualTo(toml));
+        Assert.That(Names(vm), Is.EqualTo("a"));
 
         _dialogs.CmdAnswer = CmdUse.Read;
         vm.DropFiles([cmd], 0);
-        Assert.Equal("b", Names(vm));
+        Assert.That(Names(vm), Is.EqualTo("b"));
 
         _files.Exists = _ => false;
         _dialogs.CmdAnswer = null;
         vm.DropFiles([cmd], 0);
-        Assert.Null(_dialogs.OfferedJob);
+        Assert.That(_dialogs.OfferedJob, Is.Null);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 手書きのcmdを落として中身を読み取る()
     {
         _files.Written[@"D:\サンプル.cmd"] = "D:\\a.exe /x\r\ncopy a b\r\nD:\\b.exe";
         var vm = Create();
         _dialogs.CmdAnswer = CmdUse.Read;
         vm.DropFiles([@"D:\サンプル.cmd"], 0);
-        Assert.Equal(3, vm.Editor.Job.Steps.Count);
-        Assert.Equal("● 無題 - CmdBuilder", vm.File.Title); // 未保存として扱う
-        Assert.Contains("copy a b", vm.Import.Summary);
-        Assert.Empty(_dialogs.Infos);
-        Assert.Equal(3, vm.SelectedTab);
+        Assert.That(vm.Editor.Job.Steps, Has.Count.EqualTo(3));
+        Assert.That(vm.File.Title, Is.EqualTo("● 無題 - CmdBuilder")); // 未保存として扱う
+        Assert.That(vm.Import.Summary, Does.Contain("copy a b"));
+        Assert.That(_dialogs.Infos, Is.Empty);
+        Assert.That(vm.SelectedTab, Is.EqualTo(3));
         vm.Editor.UndoCommand.Execute(null);
-        Assert.Equal(3, vm.Editor.Job.Steps.Count);
+        Assert.That(vm.Editor.Job.Steps, Has.Count.EqualTo(3));
     }
 
-    [WpfTheory]
-    [InlineData(CmdUse.AddLine, 1)]
-    [InlineData(null, 0)]
+    [Wpf]
+    [TestCase(CmdUse.AddLine, 1)]
+    [TestCase(null, 0)]
     public void 落としたcmdは呼び出す1行にもできる(CmdUse? answer, int count)
     {
         var vm = Create();
         _dialogs.CmdAnswer = answer;
         vm.DropFiles([@"D:\サンプル.cmd"], 0);
-        Assert.Equal(count, vm.Editor.Job.Steps.Count);
+        Assert.That(vm.Editor.Job.Steps, Has.Count.EqualTo(count));
     }
 
-    [WpfTheory]
-    [InlineData("copy a b")]
-    [InlineData(null)]
+    [Wpf]
+    [TestCase("copy a b")]
+    [TestCase(null)]
     public void 読み取れないcmdでは今のジョブを残す(string? content)
     {
         var vm = Create(null, @"D:\a.exe");
@@ -637,11 +636,11 @@ public class MainViewModelTests
         _dialogs.CmdAnswer = CmdUse.Read;
         _dialogs.SaveAnswer = false;
         vm.DropFiles([@"D:\x.cmd"], 0);
-        Assert.Equal("a", Names(vm));
-        Assert.Single(_dialogs.Errors);
+        Assert.That(Names(vm), Is.EqualTo("a"));
+        Assert.That(_dialogs.Errors, Has.Exactly(1).Items);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 自作のcmdは確認なしに上書きしない()
     {
         using var temp = new TempFolder();
@@ -653,23 +652,23 @@ public class MainViewModelTests
         _files.Written[cmd] = "echo 手書き";
         _dialogs.Answer = false;
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Contains("上書き", Assert.Single(_dialogs.Questions));
-        Assert.Equal("echo 手書き", _files.Written[cmd]);
-        Assert.False(File.Exists(_dialogs.File));
+        Assert.That(_dialogs.Questions.Single(), Does.Contain("上書き"));
+        Assert.That(_files.Written[cmd], Is.EqualTo("echo 手書き"));
+        Assert.That(File.Exists(_dialogs.File), Is.False);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task エラーがあれば設定ファイルもcmdも更新しない()
     {
         var vm = Create(null, "a.exe");
         _dialogs.File = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".toml");
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Single(_dialogs.Errors);
-        Assert.Empty(_files.Written);
-        Assert.False(File.Exists(_dialogs.File));
+        Assert.That(_dialogs.Errors, Has.Exactly(1).Items);
+        Assert.That(_files.Written, Is.Empty);
+        Assert.That(File.Exists(_dialogs.File), Is.False);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task テスト実行の結果が行とログに出る()
     {
         var runner = new FakeRunner("##CMDBUILDER## START 0", "hello##CMDBUILDER## OK 0 0", "##CMDBUILDER## START 1");
@@ -680,26 +679,26 @@ public class MainViewModelTests
 
         foreach (var s in vm.Editor.Job.Steps) s.TestArgs = "/test";
         var run = vm.Tests.TestAllCommand.ExecuteAsync(null);
-        Assert.False(vm.Steps.DeleteCommand.CanExecute(null));
-        Assert.True(vm.Tests.CancelRunCommand.CanExecute(null));
+        Assert.That(vm.Steps.DeleteCommand.CanExecute(null), Is.False);
+        Assert.That(vm.Tests.CancelRunCommand.CanExecute(null), Is.True);
         await run;
 
-        Assert.Contains("\"%CB_EXE%\" /test", runner.Content);
-        Assert.StartsWith("✓ 成功 (0) ", vm.Editor.Job.Steps[0].Status);
-        Assert.Equal("中断", vm.Editor.Job.Steps[1].Status);
-        Assert.StartsWith("実行終了: 成功 1・未完了 1", vm.Tests.Progress.Text);
-        Assert.Equal((1, 2), (vm.Tests.Progress.Done, vm.Tests.Progress.Total));
-        Assert.Equal(["---- テスト引数で実行 ----", "hello", "---- 実行が終わりました (終了コード 0) ----"], log);
-        Assert.True(vm.Steps.DeleteCommand.CanExecute(null));
+        Assert.That(runner.Content, Does.Contain("\"%CB_EXE%\" /test"));
+        Assert.That(vm.Editor.Job.Steps[0].Status, Does.StartWith("✓ 成功 (0) "));
+        Assert.That(vm.Editor.Job.Steps[1].Status, Is.EqualTo("中断"));
+        Assert.That(vm.Tests.Progress.Text, Does.StartWith("実行終了: 成功 1・未完了 1"));
+        Assert.That((vm.Tests.Progress.Done, vm.Tests.Progress.Total), Is.EqualTo((1, 2)));
+        Assert.That(log, Is.EqualTo(["---- テスト引数で実行 ----", "hello", "---- 実行が終わりました (終了コード 0) ----"]));
+        Assert.That(vm.Steps.DeleteCommand.CanExecute(null), Is.True);
 
         vm.Editor.UndoCommand.Execute(null); // 行が作り直され、結果も消える
-        Assert.Equal("", vm.Tests.Progress.Text);
+        Assert.That(vm.Tests.Progress.Text, Is.EqualTo(""));
     }
 
     private static void Select(MainViewModel vm, params int[] rows)
         => vm.Editor.Select([.. rows.Select(i => vm.Editor.Job.Steps[i])]);
 
-    [WpfFact]
+    [Test, Wpf]
     public void 選んだ複数の行をまとめて動かす()
     {
         var vm = Create(null, @"D:\a.exe", @"D:\b.exe", @"D:\c.exe", @"D:\d.exe");
@@ -707,73 +706,73 @@ public class MainViewModelTests
         foreach (var c in new[] { vm.Steps.MoveUpCommand, vm.Steps.MoveDownCommand, vm.Steps.DeleteCommand, vm.Steps.DuplicateCommand })
             c.CanExecuteChanged += (_, _) => c.CanExecute(null);
         Select(vm, 1, 3);
-        Assert.False(vm.Steps.MoveDownCommand.CanExecute(null)); // 末尾の行を含む
-        Assert.Contains("2行を選んでいます", vm.Editor.SelectionNote);
+        Assert.That(vm.Steps.MoveDownCommand.CanExecute(null), Is.False); // 末尾の行を含む
+        Assert.That(vm.Editor.SelectionNote, Does.Contain("2行を選んでいます"));
         vm.Steps.MoveUpCommand.Execute(null);
-        Assert.Equal("badc", Names(vm));
-        Assert.False(vm.Steps.MoveUpCommand.CanExecute(null));
+        Assert.That(Names(vm), Is.EqualTo("badc"));
+        Assert.That(vm.Steps.MoveUpCommand.CanExecute(null), Is.False);
         vm.Steps.MoveDownCommand.Execute(null);
-        Assert.Equal("abcd", Names(vm));
+        Assert.That(Names(vm), Is.EqualTo("abcd"));
 
         vm.Steps.Drop([vm.Editor.Job.Steps[3], vm.Editor.Job.Steps[0]], 2);
-        Assert.Equal("badc", Names(vm));
-        Assert.Equal("ad", string.Concat(vm.Editor.SelectedSteps.Select(x => x.Name)));
+        Assert.That(Names(vm), Is.EqualTo("badc"));
+        Assert.That(string.Concat(vm.Editor.SelectedSteps.Select(x => x.Name)), Is.EqualTo("ad"));
 
         vm.Steps.DuplicateCommand.Execute(null);
-        Assert.Equal("badadc", Names(vm));
+        Assert.That(Names(vm), Is.EqualTo("badadc"));
         vm.Steps.DeleteCommand.Execute(null);
-        Assert.Equal("badc", Names(vm));
-        Assert.Equal("c", Assert.Single(vm.Editor.SelectedSteps).Name);
+        Assert.That(Names(vm), Is.EqualTo("badc"));
+        Assert.That(vm.Editor.SelectedSteps.Single().Name, Is.EqualTo("c"));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 複製した行を直しても元の行は変わらない()
     {
         var vm = Create(null, @"D:\a.exe");
         var original = vm.Editor.SelectedStep!;
         (original.Args, original.Enabled) = ("/x", false);
         vm.Steps.DuplicateCommand.Execute(null);
-        Assert.Equal(("/x", false), (vm.Editor.SelectedStep!.Args, vm.Editor.SelectedStep.Enabled));
+        Assert.That((vm.Editor.SelectedStep!.Args, vm.Editor.SelectedStep.Enabled), Is.EqualTo(("/x", false)));
         vm.Editor.SelectedStep.Args = "/y";
-        Assert.Equal("/x", original.Args);
+        Assert.That(original.Args, Is.EqualTo("/x"));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 対象がない操作は押せない()
     {
         var vm = Create();
         System.Windows.Input.ICommand[] commands = [vm.Editor.UndoCommand, vm.Editor.RedoCommand, vm.Steps.DuplicateCommand,
             vm.Steps.MoveUpCommand, vm.Steps.MoveDownCommand, vm.Steps.DeleteCommand,
             vm.Tests.TestAllCommand, vm.Tests.TestSelectedCommand];
-        Assert.DoesNotContain(commands, c => c.CanExecute(null));
+        Assert.That(commands.Any(c => c.CanExecute(null)), Is.False);
 
         AddComment(vm);
-        Assert.True(vm.Editor.UndoCommand.CanExecute(null));
-        Assert.True(vm.Steps.DeleteCommand.CanExecute(null));
-        Assert.False(vm.Tests.TestAllCommand.CanExecute(null)); // コメントだけ
+        Assert.That(vm.Editor.UndoCommand.CanExecute(null), Is.True);
+        Assert.That(vm.Steps.DeleteCommand.CanExecute(null), Is.True);
+        Assert.That(vm.Tests.TestAllCommand.CanExecute(null), Is.False); // コメントだけ
 
         vm.Editor.UndoCommand.Execute(null);
-        Assert.False(vm.Editor.UndoCommand.CanExecute(null));
-        Assert.True(vm.Editor.RedoCommand.CanExecute(null));
+        Assert.That(vm.Editor.UndoCommand.CanExecute(null), Is.False);
+        Assert.That(vm.Editor.RedoCommand.CanExecute(null), Is.True);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 選んだ行だけをテストする()
     {
         var runner = new FakeRunner();
         var vm = Create(runner, @"D:\a.exe", @"D:\b.exe", @"D:\c.exe");
         foreach (var s in vm.Editor.Job.Steps) s.TestArgs = "/t";
         Select(vm); // 選択を外す
-        Assert.False(vm.Tests.TestSelectedCommand.CanExecute(null));
-        Assert.True(vm.Tests.TestAllCommand.CanExecute(null));
+        Assert.That(vm.Tests.TestSelectedCommand.CanExecute(null), Is.False);
+        Assert.That(vm.Tests.TestAllCommand.CanExecute(null), Is.True);
         Select(vm, 0, 2);
         await vm.Tests.TestSelectedCommand.ExecuteAsync(null);
-        Assert.Contains("a.exe", runner.Content);
-        Assert.DoesNotContain("b.exe", runner.Content);
-        Assert.Contains("c.exe", runner.Content);
+        Assert.That(runner.Content, Does.Contain("a.exe"));
+        Assert.That(runner.Content, Does.Not.Contain("b.exe"));
+        Assert.That(runner.Content, Does.Contain("c.exe"));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 取り込んだ後の保存先は元のcmdのフォルダーから始まる()
     {
         _files.Written[@"D:\作業\サンプル.cmd"] = "D:\\a.exe";
@@ -781,17 +780,17 @@ public class MainViewModelTests
         _dialogs.CmdAnswer = CmdUse.Read;
         vm.DropFiles([@"D:\作業\サンプル.cmd"], 0);
         vm.File.SaveCommand.Execute(null); // 保存先は選ばずに閉じる
-        Assert.Equal(("サンプル", @"D:\作業"), (_dialogs.FileName, _dialogs.Directory));
+        Assert.That((_dialogs.FileName, _dialogs.Directory), Is.EqualTo(("サンプル", @"D:\作業")));
 
         _dialogs.SaveAnswer = false;
         vm.File.NewCommand.Execute(null);
-        Assert.False(vm.Import.HasSummary);
-        Assert.Equal(0, vm.SelectedTab);
+        Assert.That(vm.Import.HasSummary, Is.False);
+        Assert.That(vm.SelectedTab, Is.Zero);
         vm.File.SaveCommand.Execute(null);
-        Assert.Equal("", _dialogs.Directory);
+        Assert.That(_dialogs.Directory, Is.EqualTo(""));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 共有フォルダーのexeは保存するとcmdからの相対パスになる()
     {
         using var temp = new TempFolder();
@@ -803,51 +802,51 @@ public class MainViewModelTests
         vm.Editor.Job.Steps[0].WorkDir = share + @"\data";
         _dialogs.File = Path.Combine(dir, "jobs", "job.toml");
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Equal([@"..\bin\a.exe", @"D:\other\b.exe"], vm.Editor.Job.Steps.Select(s => s.Path));
-        Assert.Equal(@"..\data", vm.Editor.Job.Steps[0].WorkDir);
-        Assert.Contains(@"CB_EXE=%~dp0..\bin\a.exe", _files.Written[Path.Combine(dir, "jobs", "job.cmd")]);
-        Assert.Equal(_files.Written[Path.Combine(dir, "jobs", "job.cmd")], vm.Review.Preview);
-        Assert.False(vm.File.Title.StartsWith('●'));
+        Assert.That(vm.Editor.Job.Steps.Select(s => s.Path), Is.EqualTo([@"..\bin\a.exe", @"D:\other\b.exe"]));
+        Assert.That(vm.Editor.Job.Steps[0].WorkDir, Is.EqualTo(@"..\data"));
+        Assert.That(_files.Written[Path.Combine(dir, "jobs", "job.cmd")], Does.Contain(@"CB_EXE=%~dp0..\bin\a.exe"));
+        Assert.That(vm.Review.Preview, Is.EqualTo(_files.Written[Path.Combine(dir, "jobs", "job.cmd")]));
+        Assert.That(vm.File.Title, Does.Not.StartWith("●"));
 
         // 保存したあとに足したものは、はじめから相対パスになる
         vm.Steps.AddRowCommand.Execute(null);
         _dialogs.File = Path.Combine(dir, "jobs", "c.exe");
         vm.Steps.BrowseExeCommand.Execute(null);
-        Assert.Equal(("c", "c.exe"), (vm.Editor.SelectedStep!.Name, vm.Editor.SelectedStep.Path));
+        Assert.That((vm.Editor.SelectedStep!.Name, vm.Editor.SelectedStep.Path), Is.EqualTo(("c", "c.exe")));
 
         // 別の場所に保存しても、同じexeを指す
         Directory.CreateDirectory(Path.Combine(dir, "x", "y"));
         _dialogs.File = Path.Combine(dir, "x", "y", "job.toml");
         vm.File.SaveAsCommand.Execute(null);
-        Assert.Equal([@"..\..\bin\a.exe", @"D:\other\b.exe", @"..\..\jobs\c.exe"], vm.Editor.Job.Steps.Select(s => s.Path));
-        Assert.False(vm.Editor.UndoCommand.CanExecute(null)); // 前の場所が基準の相対パスには戻さない
+        Assert.That(vm.Editor.Job.Steps.Select(s => s.Path), Is.EqualTo([@"..\..\bin\a.exe", @"D:\other\b.exe", @"..\..\jobs\c.exe"]));
+        Assert.That(vm.Editor.UndoCommand.CanExecute(null), Is.False); // 前の場所が基準の相対パスには戻さない
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 直せる絶対パスがあるときだけ相対パスにするボタンを出す()
     {
         using var temp = new TempFolder();
         var dir = temp.Path;
         var vm = Create(null, @"D:\a.exe");
-        Assert.False(vm.Paths.HasAbsolutePaths);
+        Assert.That(vm.Paths.HasAbsolutePaths, Is.False);
         _dialogs.File = Path.Combine(dir, "job.toml");
         vm.File.SaveCommand.Execute(null);
-        Assert.False(vm.Paths.HasAbsolutePaths); // 別の場所なので直せない
+        Assert.That(vm.Paths.HasAbsolutePaths, Is.False); // 別の場所なので直せない
 
         vm.Editor.SelectedStep!.Path = Path.Combine(dir, "bin", "a.exe");
         vm.Editor.Commit();
-        Assert.True(vm.Paths.HasAbsolutePaths);
-        Assert.Equal("1件を相対パスにする", vm.Paths.UseRelativeForAllLabel);
+        Assert.That(vm.Paths.HasAbsolutePaths, Is.True);
+        Assert.That(vm.Paths.UseRelativeForAllLabel, Is.EqualTo("1件を相対パスにする"));
         vm.Paths.UseRelativeForAllCommand.Execute(null);
-        Assert.False(vm.Paths.HasAbsolutePaths);
-        Assert.Equal(@"bin\a.exe", vm.Editor.SelectedStep!.Path);
-        Assert.Contains("1件", vm.Notice.Message);
+        Assert.That(vm.Paths.HasAbsolutePaths, Is.False);
+        Assert.That(vm.Editor.SelectedStep!.Path, Is.EqualTo(@"bin\a.exe"));
+        Assert.That(vm.Notice.Message, Does.Contain("1件"));
         vm.Editor.UndoCommand.Execute(null);
-        Assert.Equal(Path.Combine(dir, "bin", "a.exe"), vm.Editor.SelectedStep!.Path);
-        Assert.True(vm.Paths.HasAbsolutePaths);
+        Assert.That(vm.Editor.SelectedStep!.Path, Is.EqualTo(Path.Combine(dir, "bin", "a.exe")));
+        Assert.That(vm.Paths.HasAbsolutePaths, Is.True);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 行ごとに相対パスと絶対パスを切り替え保存しても戻さない()
     {
         using var temp = new TempFolder();
@@ -856,64 +855,64 @@ public class MainViewModelTests
         var vm = Create(null, exe, @"D:\other\b.exe");
         vm.Editor.SelectAt(0);
         vm.Editor.SelectedStep!.WorkDir = data;
-        Assert.False(vm.Paths.ToggleCommand.CanExecute(null)); // 基準になる場所がまだない
-        Assert.Contains("場所を決める", vm.Paths.ToggleHint);
+        Assert.That(vm.Paths.ToggleCommand.CanExecute(null), Is.False); // 基準になる場所がまだない
+        Assert.That(vm.Paths.ToggleHint, Does.Contain("場所を決める"));
 
         var file = Path.Combine(dir, "job.toml");
-        Assert.True(vm.File.SaveTo(file));
+        Assert.That(vm.File.SaveTo(file), Is.True);
         var step = vm.Editor.SelectedStep;
-        Assert.Equal((@"bin\a.exe", "data", "絶対パスにする"), (step.Path, step.WorkDir, vm.Paths.ToggleLabel));
+        Assert.That((step.Path, step.WorkDir, vm.Paths.ToggleLabel), Is.EqualTo((@"bin\a.exe", "data", "絶対パスにする")));
         vm.Paths.ToggleCommand.Execute(null);
-        Assert.Equal((exe, data, "相対パスにする"), (step.Path, step.WorkDir, vm.Paths.ToggleLabel));
-        Assert.True(vm.File.SaveTo(file));
-        Assert.Equal(exe, step.Path);
+        Assert.That((step.Path, step.WorkDir, vm.Paths.ToggleLabel), Is.EqualTo((exe, data, "相対パスにする")));
+        Assert.That(vm.File.SaveTo(file), Is.True);
+        Assert.That(step.Path, Is.EqualTo(exe));
         vm.Paths.ToggleCommand.Execute(null);
-        Assert.Equal((@"bin\a.exe", "data"), (step.Path, step.WorkDir));
+        Assert.That((step.Path, step.WorkDir), Is.EqualTo((@"bin\a.exe", "data")));
 
         vm.Editor.SelectAt(1);
-        Assert.False(vm.Paths.ToggleCommand.CanExecute(null)); // 別の場所なので直せない
-        Assert.Contains("相対パスにできません", vm.Paths.ToggleHint);
+        Assert.That(vm.Paths.ToggleCommand.CanExecute(null), Is.False); // 別の場所なので直せない
+        Assert.That(vm.Paths.ToggleHint, Does.Contain("相対パスにできません"));
         vm.Steps.AddRowCommand.Execute(null);
-        Assert.False(vm.Paths.ToggleCommand.CanExecute(null));
-        Assert.Contains("実行ファイルを指定する", vm.Paths.ToggleHint);
+        Assert.That(vm.Paths.ToggleCommand.CanExecute(null), Is.False);
+        Assert.That(vm.Paths.ToggleHint, Does.Contain("実行ファイルを指定する"));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 選んだ行だけをまとめて相対パスか絶対パスにする()
     {
         using var temp = new TempFolder();
         var dir = temp.Path;
         string Full(string name) => Path.Combine(dir, name);
         var vm = Create(null, Full("a.exe"), Full("b.exe"), Full("c.exe"));
-        Assert.True(vm.File.SaveTo(Full("job.toml")));
+        Assert.That(vm.File.SaveTo(Full("job.toml")), Is.True);
         string[] Paths() => [.. vm.Editor.Job.Steps.Select(s => s.Path)];
 
         Select(vm, 0, 2);
-        Assert.False(vm.Paths.UseRelativeCommand.CanExecute(null));
+        Assert.That(vm.Paths.UseRelativeCommand.CanExecute(null), Is.False);
         vm.Paths.UseAbsoluteCommand.Execute(null);
-        Assert.Equal([Full("a.exe"), "b.exe", Full("c.exe")], Paths());
-        Assert.False(vm.Paths.UseAbsoluteCommand.CanExecute(null));
+        Assert.That(Paths(), Is.EqualTo([Full("a.exe"), "b.exe", Full("c.exe")]));
+        Assert.That(vm.Paths.UseAbsoluteCommand.CanExecute(null), Is.False);
         vm.Editor.UndoCommand.Execute(null); // まとめて1回で戻る
-        Assert.Equal(["a.exe", "b.exe", "c.exe"], Paths());
+        Assert.That(Paths(), Is.EqualTo(["a.exe", "b.exe", "c.exe"]));
         vm.Editor.RedoCommand.Execute(null);
 
         Select(vm, 0, 1);
         vm.Paths.UseRelativeCommand.Execute(null);
-        Assert.Equal(["a.exe", "b.exe", Full("c.exe")], Paths());
+        Assert.That(Paths(), Is.EqualTo(["a.exe", "b.exe", Full("c.exe")]));
         vm.Editor.CanEdit = false; // 実行中
-        Assert.False(vm.Paths.UseAbsoluteCommand.CanExecute(null) || vm.Paths.ToggleCommand.CanExecute(null));
+        Assert.That(vm.Paths.UseAbsoluteCommand.CanExecute(null) || vm.Paths.ToggleCommand.CanExecute(null), Is.False);
     }
 
-    [Fact]
+    [Test]
     public void 絶対パスにするときはネットワークドライブを共有の名前で書く()
     {
         var paths = new PathConverter(new FakeFiles());
-        Assert.Equal(@"\\sv\share\bin\a.exe", paths.ExpandToShare(@"..\bin\a.exe", @"Z:\jobs"));
-        Assert.Equal(@"%BIN%\a.exe", paths.ExpandToShare(@"%BIN%\a.exe", @"Z:\jobs"));
-        Assert.Equal(@"bin\a.exe", paths.ExpandToShare(@"bin\a.exe", null));
+        Assert.That(paths.ExpandToShare(@"..\bin\a.exe", @"Z:\jobs"), Is.EqualTo(@"\\sv\share\bin\a.exe"));
+        Assert.That(paths.ExpandToShare(@"%BIN%\a.exe", @"Z:\jobs"), Is.EqualTo(@"%BIN%\a.exe"));
+        Assert.That(paths.ExpandToShare(@"bin\a.exe", null), Is.EqualTo(@"bin\a.exe"));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task テストでは相対パスを設定ファイルの場所から探す()
     {
         using var temp = new TempFolder();
@@ -923,16 +922,16 @@ public class MainViewModelTests
         vm.Editor.SelectedStep!.TestArgs = "/t";
         _dialogs.File = Path.Combine(dir, "job.toml");
         vm.File.SaveCommand.Execute(null);
-        Assert.Equal(@"bin\a.exe", vm.Editor.SelectedStep!.Path);
+        Assert.That(vm.Editor.SelectedStep!.Path, Is.EqualTo(@"bin\a.exe"));
         await vm.Tests.TestAllCommand.ExecuteAsync(null);
-        Assert.Contains($"CB_EXE={Path.Combine(dir, "bin", "a.exe")}", runner.Content);
-        Assert.Contains(Path.Combine(dir, "bin", "a.exe"), _dialogs.Questions[^1]);
+        Assert.That(runner.Content, Does.Contain($"CB_EXE={Path.Combine(dir, "bin", "a.exe")}"));
+        Assert.That(_dialogs.Questions[^1], Does.Contain(Path.Combine(dir, "bin", "a.exe")));
     }
 
     // 新しく作る場所として dir だけがある状態
     private void OnlyFolder(string dir) => (_files.Exists, _files.Folders) = (File.Exists, f => f.TrimEnd('\\') == dir);
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 場所を先に入力すると保存先になり保存するまでファイルは作らない()
     {
         using var temp = new TempFolder();
@@ -942,75 +941,75 @@ public class MainViewModelTests
         OnlyFolder(dir);
         var vm = Create(null, Path.Combine(dir, "bin", "a.exe"));
         var place = vm.File.SaveLocation;
-        Assert.Equal(("", false), (place.Input, place.IsSettled));
-        Assert.Equal("無題 - CmdBuilder", vm.File.Title);
+        Assert.That((place.Input, place.IsSettled), Is.EqualTo(("", false)));
+        Assert.That(vm.File.Title, Is.EqualTo("無題 - CmdBuilder"));
 
         place.Input = $"\"{Path.Combine(dir, "サンプル")}\""; // 拡張子は省ける
-        Assert.Contains("サンプル.toml と サンプル.cmd", place.Hint);
-        Assert.True(await vm.File.ApplyLocation());
-        Assert.Equal((Path.Combine(dir, "サンプル.toml"), true), (place.Input, place.IsSettled)); // 欄は残り、決まった場所を示す
-        Assert.True(vm.File.IsPlanned);
-        Assert.Equal(@"bin\a.exe", vm.Editor.SelectedStep!.Path); // 場所が決まれば相対パスになる
-        Assert.False(File.Exists(Path.Combine(dir, "サンプル.toml")));
+        Assert.That(place.Hint, Does.Contain("サンプル.toml と サンプル.cmd"));
+        Assert.That(await vm.File.ApplyLocation(), Is.True);
+        Assert.That((place.Input, place.IsSettled), Is.EqualTo((Path.Combine(dir, "サンプル.toml"), true))); // 欄は残り、決まった場所を示す
+        Assert.That(vm.File.IsPlanned, Is.True);
+        Assert.That(vm.Editor.SelectedStep!.Path, Is.EqualTo(@"bin\a.exe")); // 場所が決まれば相対パスになる
+        Assert.That(File.Exists(Path.Combine(dir, "サンプル.toml")), Is.False);
 
         place.Input = Path.Combine(dir, "別サンプル.cmd"); // 名前を間違えたので直す
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null); // Enterを押さずに更新しても、入力した場所にできる
-        Assert.True(File.Exists(Path.Combine(dir, "別サンプル.toml")));
-        Assert.Contains(Path.Combine(dir, "別サンプル.cmd"), _files.Written.Keys);
-        Assert.False(File.Exists(Path.Combine(dir, "サンプル.toml")));
-        Assert.False(vm.File.IsPlanned);
-        Assert.Null(_dialogs.FileName); // 保存先は尋ねない
+        Assert.That(File.Exists(Path.Combine(dir, "別サンプル.toml")), Is.True);
+        Assert.That(_files.Written.Keys, Does.Contain(Path.Combine(dir, "別サンプル.cmd")));
+        Assert.That(File.Exists(Path.Combine(dir, "サンプル.toml")), Is.False);
+        Assert.That(vm.File.IsPlanned, Is.False);
+        Assert.That(_dialogs.FileName, Is.Null); // 保存先は尋ねない
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 今あるファイルの場所を入力すると確かめてから開く()
     {
         using var temp = new TempFolder();
         var dir = temp.Path;
         var toml = Path.Combine(dir, "job.toml");
-        Assert.True(Create(null, @"D:\old.exe").File.SaveTo(toml));
+        Assert.That(Create(null, @"D:\old.exe").File.SaveTo(toml), Is.True);
         OnlyFolder(dir);
         var vm = Create(null, @"D:\new.exe");
         vm.File.SaveLocation.Input = Path.Combine(dir, "job");
         _dialogs.SaveAnswer = null; // 取り消す
         vm.File.SaveCommand.Execute(null);
         await Until(() => vm.File.SaveLocation.Input == "");
-        Assert.Equal("new", Names(vm));
+        Assert.That(Names(vm), Is.EqualTo("new"));
 
         vm.File.SaveLocation.Input = Path.Combine(dir, "job");
         _dialogs.SaveAnswer = false;
-        Assert.False(await vm.File.ApplyLocation());
-        Assert.Equal("old", Names(vm));
-        Assert.Contains("job.toml", vm.File.Title);
-        Assert.Equal(toml, vm.File.SaveLocation.Input);
+        Assert.That(await vm.File.ApplyLocation(), Is.False);
+        Assert.That(Names(vm), Is.EqualTo("old"));
+        Assert.That(vm.File.Title, Does.Contain("job.toml"));
+        Assert.That(vm.File.SaveLocation.Input, Is.EqualTo(toml));
 
         vm.File.NewCommand.Execute(null);
-        Assert.Equal("", vm.File.SaveLocation.Input);
+        Assert.That(vm.File.SaveLocation.Input, Is.EqualTo(""));
     }
 
-    [WpfTheory]
-    [InlineData("サンプル.toml", "で始まる場所")]
-    [InlineData(@"D:\jobs\", "ファイル名を入力")]
-    [InlineData(@"D:\jobs", "ファイル名を入力")]
-    [InlineData(@"D:\none\サンプル.toml", @"フォルダーがありません: D:\none")]
-    [InlineData(@"D:\jobs\サン?プル.toml", "使えない文字")]
+    [Wpf]
+    [TestCase("サンプル.toml", "で始まる場所")]
+    [TestCase(@"D:\jobs\", "ファイル名を入力")]
+    [TestCase(@"D:\jobs", "ファイル名を入力")]
+    [TestCase(@"D:\none\サンプル.toml", @"フォルダーがありません: D:\none")]
+    [TestCase(@"D:\jobs\サン?プル.toml", "使えない文字")]
     public async Task 使えない場所は欄の下で知らせて保存しない(string input, string expected)
     {
         OnlyFolder(@"D:\jobs");
         var vm = Create(null);
         vm.File.SaveLocation.Input = input;
-        Assert.False(await vm.File.ApplyLocation());
-        Assert.Contains(expected, vm.File.SaveLocation.Hint);
-        Assert.True(vm.File.SaveLocation.HasError);
+        Assert.That(await vm.File.ApplyLocation(), Is.False);
+        Assert.That(vm.File.SaveLocation.Hint, Does.Contain(expected));
+        Assert.That(vm.File.SaveLocation.HasError, Is.True);
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Empty(_files.Written);
+        Assert.That(_files.Written, Is.Empty);
         vm.File.SaveLocation.Input += "x";
-        Assert.False(vm.File.SaveLocation.HasError); // 直し始めたら消す
+        Assert.That(vm.File.SaveLocation.HasError, Is.False); // 直し始めたら消す
         vm.File.CancelLocationCommand.Execute(null);
-        Assert.Equal("", vm.File.SaveLocation.Input);
+        Assert.That(vm.File.SaveLocation.Input, Is.EqualTo(""));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task フォルダーを落とすと名前の入力を待つ()
     {
         using var temp = new TempFolder();
@@ -1020,28 +1019,28 @@ public class MainViewModelTests
         var focused = 0;
         vm.File.SaveLocation.FocusRequested += (_, _) => focused++;
         vm.DropFiles([dir], 0);
-        Assert.Equal((dir + "\\", 1), (vm.File.SaveLocation.Input, focused));
-        Assert.Empty(_dialogs.Errors);
+        Assert.That((vm.File.SaveLocation.Input, focused), Is.EqualTo((dir + "\\", 1)));
+        Assert.That(_dialogs.Errors, Is.Empty);
 
         vm.File.SaveLocation.Input += "job";
         await vm.File.ApplyLocation();
         File.WriteAllText(Path.Combine(dir, "job.toml"), "別の人が作った");
         _dialogs.Answer = false;
         vm.File.SaveCommand.Execute(null); // 決めたあとにできたファイルは、黙って上書きしない
-        Assert.Contains("上書きしますか", Assert.Single(_dialogs.Questions));
-        Assert.Equal("別の人が作った", File.ReadAllText(Path.Combine(dir, "job.toml")));
+        Assert.That(_dialogs.Questions.Single(), Does.Contain("上書きしますか"));
+        Assert.That(File.ReadAllText(Path.Combine(dir, "job.toml")), Is.EqualTo("別の人が作った"));
 
         _dialogs.Answer = true;
         vm.File.SaveCommand.Execute(null);
-        Assert.False(vm.File.IsPlanned);
+        Assert.That(vm.File.IsPlanned, Is.False);
         vm.DropFiles([dir], 0); // 保存したあとは、次のジョブの名前を待つ
-        Assert.Equal((dir + "\\", 2), (vm.File.SaveLocation.Input, focused));
+        Assert.That((vm.File.SaveLocation.Input, focused), Is.EqualTo((dir + "\\", 2)));
     }
 
-    [WpfTheory]
-    [InlineData(true)]
-    [InlineData(false)]
-    [InlineData(null)]
+    [Wpf]
+    [TestCase(true)]
+    [TestCase(false)]
+    [TestCase(null)]
     public async Task 保存済みのジョブで新しい場所を入力するとコピーか空かを尋ねる(bool? copy)
     {
         using var temp = new TempFolder();
@@ -1049,30 +1048,30 @@ public class MainViewModelTests
         OnlyFolder(dir);
         var (first, second) = (Path.Combine(dir, "サンプル.toml"), Path.Combine(dir, "別サンプル.toml"));
         var vm = Create(null, @"D:\a.exe");
-        Assert.True(vm.File.SaveTo(first));
+        Assert.That(vm.File.SaveTo(first), Is.True);
         var saved = File.ReadAllText(first);
 
         var place = vm.File.SaveLocation;
         place.Input = first.ToUpperInvariant(); // 同じ場所なら、何も尋ねない
-        Assert.True(await vm.File.ApplyLocation());
+        Assert.That(await vm.File.ApplyLocation(), Is.True);
         place.Input = ""; // 消しただけなら元に戻す
-        Assert.True(await vm.File.ApplyLocation());
-        Assert.Equal(first, place.Input);
-        Assert.Empty(_dialogs.Questions);
+        Assert.That(await vm.File.ApplyLocation(), Is.True);
+        Assert.That(place.Input, Is.EqualTo(first));
+        Assert.That(_dialogs.Questions, Is.Empty);
 
         _dialogs.CopyAnswer = copy;
         place.Input = second;
-        Assert.Equal(copy == true, await vm.File.ApplyLocation());
-        Assert.Equal("copy", Assert.Single(_dialogs.Questions));
-        Assert.Equal(copy == null ? first : second, place.Input);
-        Assert.Equal(copy == false ? "" : "a", Names(vm));
-        Assert.Equal(copy != null, vm.File.IsPlanned);
-        Assert.Equal(copy == true, vm.File.Title.StartsWith('●')); // コピーは、まだ保存していない
-        Assert.False(File.Exists(second));
-        Assert.Equal(saved, File.ReadAllText(first)); // 元のファイルは変えない
+        Assert.That(await vm.File.ApplyLocation(), Is.EqualTo(copy == true));
+        Assert.That(_dialogs.Questions.Single(), Is.EqualTo("copy"));
+        Assert.That(place.Input, Is.EqualTo(copy == null ? first : second));
+        Assert.That(Names(vm), Is.EqualTo(copy == false ? "" : "a"));
+        Assert.That(vm.File.IsPlanned, Is.EqualTo(copy != null));
+        Assert.That(vm.File.Title.StartsWith('●'), Is.EqualTo(copy == true)); // コピーは、まだ保存していない
+        Assert.That(File.Exists(second), Is.False);
+        Assert.That(File.ReadAllText(first), Is.EqualTo(saved)); // 元のファイルは変えない
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 行を足してから実行ファイルを指定すると名前も入る()
     {
         var vm = Create(null, @"D:\a.exe", @"D:\c.exe");
@@ -1081,106 +1080,106 @@ public class MainViewModelTests
         vm.Steps.PathRequested += (_, _) => requested++;
         vm.Steps.AddRowCommand.Execute(null);
         var step = vm.Editor.SelectedStep!;
-        Assert.Equal((1, 1), (requested, vm.Editor.Job.Steps.IndexOf(step))); // 選んでいた行の次に入る
-        Assert.Equal(("", "(名前なし)"), (step.Path, step.ListName));
+        Assert.That((requested, vm.Editor.Job.Steps.IndexOf(step)), Is.EqualTo((1, 1))); // 選んでいた行の次に入る
+        Assert.That((step.Path, step.ListName), Is.EqualTo(("", "(名前なし)")));
 
         step.Path = "\"D:\\処理A.exe\"";
-        Assert.Equal(("", @"D:\処理A.exe"), (step.Name, step.Path)); // 入力の途中では入れない
+        Assert.That((step.Name, step.Path), Is.EqualTo(("", @"D:\処理A.exe"))); // 入力の途中では入れない
         step.FillName();
-        Assert.Equal("処理A", step.Name);
+        Assert.That(step.Name, Is.EqualTo("処理A"));
         step.Path = ""; // 名前が同じでも、一緒には消さない
         step.FillName();
-        Assert.Equal("処理A", step.Name);
+        Assert.That(step.Name, Is.EqualTo("処理A"));
         step.Name = "";
         _files.Unc = path => path.StartsWith("Z:") ? @"\\sv\share" + path[2..] : null;
         vm.Steps.SetExe(@"Z:\処理B.exe"); // 参照やドロップでも、ネットワークドライブなら変換する
-        Assert.Equal(("処理B", @"\\sv\share\処理B.exe"), (step.Name, step.Path));
+        Assert.That((step.Name, step.Path), Is.EqualTo(("処理B", @"\\sv\share\処理B.exe")));
 
         vm.Steps.SetExe(@"D:\b.exe"); // すでにある名前は変えない
-        Assert.Equal(("処理B", @"D:\b.exe"), (step.Name, step.Path));
+        Assert.That((step.Name, step.Path), Is.EqualTo(("処理B", @"D:\b.exe")));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 一覧の番号はcmdと同じで並べ替えや種類の変更にもついてくる()
     {
         var vm = Create(null, @"D:\a.exe", @"D:\b.exe", @"D:\c.exe");
         string Numbers() => string.Concat(vm.Editor.Job.Steps.Select(s => s.Name + s.Number));
-        Assert.Equal("a[1]b[2]c[3]", Numbers());
+        Assert.That(Numbers(), Is.EqualTo("a[1]b[2]c[3]"));
 
         vm.Editor.Job.Steps[1].Enabled = false; // 無効の行も数える
         vm.Steps.MoveUpCommand.Execute(null);
-        Assert.Equal("a[1]c[2]b[3]", Numbers());
+        Assert.That(Numbers(), Is.EqualTo("a[1]c[2]b[3]"));
         vm.Editor.Job.Steps[0].Path = ""; // コメント行は数えない
-        Assert.Equal("ac[1]b[2]", Numbers());
+        Assert.That(Numbers(), Is.EqualTo("ac[1]b[2]"));
         vm.Editor.Commit();
-        Assert.Contains("rem [1] c\r\n", vm.Review.Preview);
-        Assert.Contains("rem [2] b (無効", vm.Review.Preview);
+        Assert.That(vm.Review.Preview, Does.Contain("rem [1] c\r\n"));
+        Assert.That(vm.Review.Preview, Does.Contain("rem [2] b (無効"));
 
         vm.Editor.SelectAt(0);
         vm.Steps.DeleteCommand.Execute(null);
-        Assert.Equal("c[1]b[2]", Numbers());
+        Assert.That(Numbers(), Is.EqualTo("c[1]b[2]"));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 番号や結果が変わっただけでは未保存にしない()
     {
         using var temp = new TempFolder();
         var dir = temp.Path;
         var vm = Create(null, @"D:\a.exe");
         vm.Editor.Commit();
-        Assert.True(vm.File.IsDirty);
-        Assert.True(vm.File.SaveTo(Path.Combine(dir, "job.toml")));
-        Assert.False(vm.File.IsDirty);
+        Assert.That(vm.File.IsDirty, Is.True);
+        Assert.That(vm.File.SaveTo(Path.Combine(dir, "job.toml")), Is.True);
+        Assert.That(vm.File.IsDirty, Is.False);
 
         vm.Editor.SelectedStep!.Status = "実行中";
         vm.Editor.Commit();
-        Assert.False(vm.File.IsDirty);
+        Assert.That(vm.File.IsDirty, Is.False);
         vm.Editor.SelectedStep.Args = "/x";
         vm.Editor.Commit();
-        Assert.True(vm.File.IsDirty);
+        Assert.That(vm.File.IsDirty, Is.True);
     }
 
-    [WpfTheory]
-    [InlineData(true)]
-    [InlineData(false)]
+    [Wpf]
+    [TestCase(true)]
+    [TestCase(false)]
     public async Task 足したばかりの行は入力するか離れるまでエラーを見せない(bool leave)
     {
         var vm = Create(null, Environment.ProcessPath!);
         vm.Steps.AddRowCommand.Execute(null);
         var step = vm.Editor.SelectedStep!;
         vm.Editor.Commit();
-        await Task.Delay(400, TestContext.Current.CancellationToken);
-        Assert.False(step.Issues.HasError);
-        Assert.False(vm.Review.HasIssues);
+        await Task.Delay(400);
+        Assert.That(step.Issues.HasError, Is.False);
+        Assert.That(vm.Review.HasIssues, Is.False);
 
         if (leave) vm.Editor.SelectAt(0);
         else (step.Args, step.Args) = ("/x", "");
         await Until(() => step.Issues.HasError);
-        Assert.True(vm.Review.HasIssues);
+        Assert.That(vm.Review.HasIssues, Is.True);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 足したばかりの行があればcmdは更新しない()
     {
         var vm = Create();
         vm.Steps.AddRowCommand.Execute(null);
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Contains("名前か実行ファイルを入力してください", Assert.Single(_dialogs.Errors));
-        Assert.Empty(_files.Written);
+        Assert.That(_dialogs.Errors.Single(), Does.Contain("名前か実行ファイルを入力してください"));
+        Assert.That(_files.Written, Is.Empty);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 進み具合に一覧と同じ番号を出す()
     {
         var progress = new TestProgressViewModel();
         progress.Start(1);
-        Assert.StartsWith("(1/1件・", progress.Text);
+        Assert.That(progress.Text, Does.StartWith("(1/1件・"));
         progress.Apply(new StepViewModel { Name = "b", Number = "[2]" }, new TestStarted(1));
-        Assert.StartsWith("[2] b (1/1件・", progress.Text);
+        Assert.That(progress.Text, Does.StartWith("[2] b (1/1件・"));
         progress.Finish([]);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 実行ファイルを空にすると名前だけの行はコメントになり指定すれば戻る()
     {
         var vm = Create(null, @"D:\a.exe");
@@ -1190,78 +1189,78 @@ public class MainViewModelTests
         step.Name = "前半の処理";
         step.Enabled = false;
         step.Path = "";
-        Assert.Equal((true, false), (step.IsComment, step.IsOff)); // コメントに無効はない
-        Assert.Contains(nameof(step.IsComment), changed);
-        Assert.False(vm.Steps.ToggleEnabledCommand.CanExecute(null));
+        Assert.That((step.IsComment, step.IsOff), Is.EqualTo((true, false))); // コメントに無効はない
+        Assert.That(changed, Does.Contain(nameof(step.IsComment)));
+        Assert.That(vm.Steps.ToggleEnabledCommand.CanExecute(null), Is.False);
 
         vm.Steps.SetExe(@"D:\b.exe");
-        Assert.Equal((true, "前半の処理"), (step.IsExe, step.Name));
+        Assert.That((step.IsExe, step.Name), Is.EqualTo((true, "前半の処理")));
     }
 
-    [Fact]
+    [Test]
     public void 名前のない行を開いても書き換えない()
-        => Assert.Equal("", StepViewModel.From(new Step { Path = @"D:\a.exe" }).Name);
+        => Assert.That(StepViewModel.From(new Step { Path = @"D:\a.exe" }).Name, Is.EqualTo(""));
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 既定では失敗しても次へ進み中断は行ごとに選ぶ()
     {
         var vm = Create(null, @"D:\a.exe");
-        Assert.False(vm.Editor.SelectedStep!.StopOnError);
+        Assert.That(vm.Editor.SelectedStep!.StopOnError, Is.False);
         await Until(() => vm.Review.Preview.Contains("|| call :失敗しても続行"));
         vm.Editor.SelectedStep.StopOnError = true;
         await Until(() => vm.Review.Preview.Contains("|| goto :中断"));
         vm.Editor.UndoCommand.Execute(null);
-        Assert.False(vm.Editor.SelectedStep!.StopOnError);
+        Assert.That(vm.Editor.SelectedStep!.StopOnError, Is.False);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 控えから戻したジョブの場所を入力欄に示す()
     {
         _drafts.Abandoned.Add(new("1", new("version = 1", @"D:\job.toml"), DateTime.Now));
         var vm = Create(null);
         vm.Drafts.OfferRestore();
-        Assert.Equal(@"D:\job.toml", vm.File.SaveLocation.Input);
+        Assert.That(vm.File.SaveLocation.Input, Is.EqualTo(@"D:\job.toml"));
     }
-    [WpfFact]
+    [Test, Wpf]
     public void ログの出力先は初期値から変えたときだけ見せる()
     {
         var vm = Create(null, @"D:\a.exe");
-        Assert.False(vm.LogFolder.HasNote);
+        Assert.That(vm.LogFolder.HasNote, Is.False);
         vm.LogFolder.ChangeCommand.Execute(null); // 取り消した
-        Assert.Equal("logs", vm.Editor.Job.LogDir);
+        Assert.That(vm.Editor.Job.LogDir, Is.EqualTo("logs"));
 
         _dialogs.LogDirAnswer = @"E:\logs";
         vm.LogFolder.ChangeCommand.Execute(null);
-        Assert.Equal(@"E:\logs", vm.Editor.Job.LogDir);
-        Assert.Equal(@"ログ: E:\logs", vm.LogFolder.Note);
-        Assert.Contains(@"E:\logs", vm.Review.Preview);
+        Assert.That(vm.Editor.Job.LogDir, Is.EqualTo(@"E:\logs"));
+        Assert.That(vm.LogFolder.Note, Is.EqualTo(@"ログ: E:\logs"));
+        Assert.That(vm.Review.Preview, Does.Contain(@"E:\logs"));
 
         vm.Editor.UndoCommand.Execute(null);
-        Assert.Equal("logs", vm.Editor.Job.LogDir);
-        Assert.False(vm.LogFolder.HasNote);
+        Assert.That(vm.Editor.Job.LogDir, Is.EqualTo("logs"));
+        Assert.That(vm.LogFolder.HasNote, Is.False);
 
         vm.Editor.CanEdit = false; // テスト実行中
-        Assert.False(vm.LogFolder.ChangeCommand.CanExecute(null));
+        Assert.That(vm.LogFolder.ChangeCommand.CanExecute(null), Is.False);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task ログのフォルダーは設定ファイルの場所から探す()
     {
         using var temp = new TempFolder();
         var dir = temp.Path;
         var vm = Create(null, @"D:\a.exe");
         await vm.LogFolder.OpenCommand.ExecuteAsync(null);
-        Assert.Single(_dialogs.Errors);
+        Assert.That(_dialogs.Errors, Has.Exactly(1).Items);
 
         _dialogs.File = Path.Combine(dir, "job.toml");
         vm.File.SaveCommand.Execute(null);
         await vm.LogFolder.OpenCommand.ExecuteAsync(null);
         vm.Editor.Job.LogDir = @"E:\logs";
         await vm.LogFolder.OpenCommand.ExecuteAsync(null);
-        Assert.Equal([Path.Combine(dir, "logs"), @"E:\logs"], _folders.Opened);
+        Assert.That(_folders.Opened, Is.EqualTo([Path.Combine(dir, "logs"), @"E:\logs"]));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 最近使ったファイルを新しい順に覚え開けなければ外せる()
     {
         using var temp = new TempFolder();
@@ -1273,17 +1272,17 @@ public class MainViewModelTests
             _dialogs.File = f;
             vm.File.SaveAsCommand.Execute(null);
         }
-        Assert.Equal([files[1], files[0]], _settings.Settings.RecentFiles);
+        Assert.That(_settings.Settings.RecentFiles, Is.EqualTo([files[1], files[0]]));
         vm.File.OpenRecentCommand.Execute(files[0].ToUpperInvariant());
-        Assert.Equal(2, vm.Recent.Files.Count); // 大文字小文字の違いは同じファイル
+        Assert.That(vm.Recent.Files, Has.Count.EqualTo(2)); // 大文字小文字の違いは同じファイル
 
         File.Delete(files[1]);
         vm.File.OpenRecentCommand.Execute(files[1]);
-        Assert.Single(_dialogs.Errors);
-        Assert.Single(_settings.Settings.RecentFiles);
+        Assert.That(_dialogs.Errors, Has.Exactly(1).Items);
+        Assert.That(_settings.Settings.RecentFiles, Has.Exactly(1).Items);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 更新の前に変わる行を見せ前の版の控えを残す()
     {
         using var temp = new TempFolder();
@@ -1292,31 +1291,31 @@ public class MainViewModelTests
         _dialogs.File = Path.Combine(dir, "job.toml");
         var cmd = Path.Combine(dir, "job.cmd");
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Empty(_dialogs.Questions); // 新しく作るだけなら尋ねない
+        Assert.That(_dialogs.Questions, Is.Empty); // 新しく作るだけなら尋ねない
         var first = _files.Written[cmd];
 
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Empty(_dialogs.Questions); // 変わらなければ尋ねず、控えも作らない
-        Assert.DoesNotContain(cmd + ".bak", _files.Written.Keys);
+        Assert.That(_dialogs.Questions, Is.Empty); // 変わらなければ尋ねず、控えも作らない
+        Assert.That(_files.Written.Keys, Does.Not.Contain(cmd + ".bak"));
 
         vm.Editor.SelectedStep!.Args = "/new";
         _dialogs.Answer = false;
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Equal(first, _files.Written[cmd]);
-        Assert.Contains(_dialogs.Changes, c => c.Kind == DiffKind.Added && c.Text.Contains("/new"));
+        Assert.That(_files.Written[cmd], Is.EqualTo(first));
+        Assert.That(_dialogs.Changes.Any(c => c.Kind == DiffKind.Added && c.Text.Contains("/new")), Is.True);
 
         _dialogs.Answer = true;
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Contains("/new", _files.Written[cmd]);
-        Assert.Equal(first, _files.Written[cmd + ".bak"]);
-        Assert.Contains("job.cmd.bak", vm.Notice.Message);
+        Assert.That(_files.Written[cmd], Does.Contain("/new"));
+        Assert.That(_files.Written[cmd + ".bak"], Is.EqualTo(first));
+        Assert.That(vm.Notice.Message, Does.Contain("job.cmd.bak"));
 
         _files.Written[cmd] = "echo 手書き";
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Equal("echo 手書き", _files.Written[cmd + ".original.bak"]);
+        Assert.That(_files.Written[cmd + ".original.bak"], Is.EqualTo("echo 手書き"));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 実行中のcmdは更新せず設定ファイルも保存しない()
     {
         using var temp = new TempFolder();
@@ -1325,29 +1324,28 @@ public class MainViewModelTests
         _dialogs.File = Path.Combine(dir, "job.toml");
         _files.InUse = true;
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Contains("実行中", Assert.Single(_dialogs.Errors));
-        Assert.Empty(_files.Written);
-        Assert.False(File.Exists(_dialogs.File));
+        Assert.That(_dialogs.Errors.Single(), Does.Contain("実行中"));
+        Assert.That(_files.Written, Is.Empty);
+        Assert.That(File.Exists(_dialogs.File), Is.False);
 
         _files.InUse = false;
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Contains(Path.Combine(dir, "job.cmd"), _files.Written.Keys);
+        Assert.That(_files.Written.Keys, Does.Contain(Path.Combine(dir, "job.cmd")));
     }
 
-    [Theory]
-    [InlineData(@"D:\job\v1.2", "v1.2.toml と v1.2.cmd")]
-    [InlineData(@"D:\job\v1.2.toml", "v1.2.toml と v1.2.cmd")]
-    [InlineData(@"D:\job\a.cmd", "a.toml と a.cmd")]
+    [TestCase(@"D:\job\v1.2", "v1.2.toml と v1.2.cmd")]
+    [TestCase(@"D:\job\v1.2.toml", "v1.2.toml と v1.2.cmd")]
+    [TestCase(@"D:\job\a.cmd", "a.toml と a.cmd")]
     public async Task 場所の説明には実際にできる名前を出す(string input, string expected)
     {
         _files.Exists = _ => false;
         _files.Folders = path => path == @"D:\job";
         var place = new SaveLocationViewModel(_files) { Input = input };
-        Assert.Contains(expected, place.Hint);
-        Assert.StartsWith(Path.GetFileName((await place.ReadAsync())!.File), expected);
+        Assert.That(place.Hint, Does.Contain(expected));
+        Assert.That(expected, Does.StartWith(Path.GetFileName((await place.ReadAsync())!.File)));
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public async Task 見つからないパスはcmdが変わるときだけ変わる行と一緒に見せる()
     {
         using var temp = new TempFolder();
@@ -1357,87 +1355,87 @@ public class MainViewModelTests
         _dialogs.File = Path.Combine(dir, "job.toml");
         _dialogs.Answer = false;
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Contains("見つかりません", Assert.Single(_dialogs.Questions));
-        Assert.False(_dialogs.Careful); // 別のサーバー用のcmdでは、いつも出る
-        Assert.Empty(_files.Written);
-        Assert.False(File.Exists(_dialogs.File)); // 断ったら設定ファイルも保存しない
+        Assert.That(_dialogs.Questions.Single(), Does.Contain("見つかりません"));
+        Assert.That(_dialogs.Careful, Is.False); // 別のサーバー用のcmdでは、いつも出る
+        Assert.That(_files.Written, Is.Empty);
+        Assert.That(File.Exists(_dialogs.File), Is.False); // 断ったら設定ファイルも保存しない
 
         _dialogs.Answer = true;
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Equal(2, _dialogs.Questions.Count); // 変わらなければ尋ねない
+        Assert.That(_dialogs.Questions, Has.Count.EqualTo(2)); // 変わらなければ尋ねない
 
         vm.Editor.SelectedStep!.Args = "/new";
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
-        Assert.Equal(3, _dialogs.Questions.Count);
-        Assert.Contains("見つかりません", _dialogs.Questions[2]);
-        Assert.Contains(_dialogs.Changes, c => c.Text.Contains("/new"));
+        Assert.That(_dialogs.Questions, Has.Count.EqualTo(3));
+        Assert.That(_dialogs.Questions[2], Does.Contain("見つかりません"));
+        Assert.That(_dialogs.Changes.Any(c => c.Text.Contains("/new")), Is.True);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 選んだ行の失敗したら中断をまとめて変え1回で元に戻せる()
     {
         var vm = Create(null, @"D:\a.exe", @"D:\b.exe", @"D:\c.exe");
         vm.Editor.Job.Steps.Add(new StepViewModel { Name = "見出し" });
         string Stops() => string.Concat(vm.Editor.Job.Steps.Select(s => s.StopOnError ? "o" : "x"));
         Select(vm, 0, 1);
-        Assert.False(vm.Steps.ContinueOnErrorCommand.CanExecute(null));
+        Assert.That(vm.Steps.ContinueOnErrorCommand.CanExecute(null), Is.False);
         vm.Steps.StopOnErrorCommand.Execute(null);
-        Assert.Equal("ooxx", Stops());
+        Assert.That(Stops(), Is.EqualTo("ooxx"));
         vm.Editor.Commit();
 
         Select(vm, 0, 1, 2, 3); // 混ざっていれば、どちらにもそろえられる
-        Assert.True(vm.Steps.StopOnErrorCommand.CanExecute(null));
+        Assert.That(vm.Steps.StopOnErrorCommand.CanExecute(null), Is.True);
         vm.Steps.ContinueOnErrorCommand.Execute(null);
-        Assert.Equal("xxxx", Stops());
+        Assert.That(Stops(), Is.EqualTo("xxxx"));
         vm.Editor.UndoCommand.Execute(null);
-        Assert.Equal("ooxx", Stops());
+        Assert.That(Stops(), Is.EqualTo("ooxx"));
 
         Select(vm, 3); // コメント行には関係ない
-        Assert.False(vm.Steps.StopOnErrorCommand.CanExecute(null));
+        Assert.That(vm.Steps.StopOnErrorCommand.CanExecute(null), Is.False);
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 選んだ行の有効と無効をまとめて切り替える()
     {
         var vm = Create(null, @"D:\a.exe", @"D:\b.exe", @"D:\c.exe");
         string Enabled() => string.Concat(vm.Editor.Job.Steps.Select(s => s.Enabled ? "o" : "x"));
         Select(vm, 0, 2);
         vm.Steps.ToggleEnabledCommand.Execute(null);
-        Assert.Equal("xox", Enabled());
+        Assert.That(Enabled(), Is.EqualTo("xox"));
         Select(vm, 0, 1);
         vm.Steps.ToggleEnabledCommand.Execute(null);
-        Assert.Equal("oox", Enabled());
+        Assert.That(Enabled(), Is.EqualTo("oox"));
 
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 編集中の内容を控え保存するか捨てると消す()
     {
         var file = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".toml");
         try
         {
             var vm = Create();
-            Assert.Null(_drafts.Current);
+            Assert.That(_drafts.Current, Is.Null);
             AddComment(vm);
             vm.Editor.Commit();
-            Assert.Contains("コメント", _drafts.Current!.Text);
+            Assert.That(_drafts.Current!.Text, Does.Contain("コメント"));
 
             _dialogs.File = file;
             vm.File.SaveCommand.Execute(null);
-            Assert.Null(_drafts.Current);
+            Assert.That(_drafts.Current, Is.Null);
 
             AddComment(vm);
-            Assert.False(vm.ConfirmClose()); // 閉じるのをやめた
-            Assert.Equal(file, _drafts.Current!.File);
+            Assert.That(vm.ConfirmClose(), Is.False); // 閉じるのをやめた
+            Assert.That(_drafts.Current!.File, Is.EqualTo(file));
             _dialogs.SaveAnswer = false;
-            Assert.True(vm.ConfirmClose());
-            Assert.Null(_drafts.Current);
+            Assert.That(vm.ConfirmClose(), Is.True);
+            Assert.That(_drafts.Current, Is.Null);
         }
         finally { File.Delete(file); }
     }
 
-    [WpfFact]
+    [Test, Wpf]
     public void 残っていた控えを復元すると未保存として続けられる()
     {
         var old = Create(null, @"D:\a.exe");
@@ -1447,24 +1445,23 @@ public class MainViewModelTests
         var vm = Create();
         _dialogs.RestoreAnswer = null;
         vm.Drafts.OfferRestore();
-        Assert.Single(_drafts.Abandoned); // あとで決める
+        Assert.That(_drafts.Abandoned, Has.Exactly(1).Items); // あとで決める
 
         _dialogs.RestoreAnswer = true;
         vm.Drafts.OfferRestore();
-        Assert.Equal("a", Names(vm));
-        Assert.Equal("● job.toml - CmdBuilder", vm.File.Title);
-        Assert.Contains("job.toml", vm.File.Title);
-        Assert.Empty(_drafts.Abandoned);
-        Assert.NotNull(_drafts.Current); // 復元した内容も控える
+        Assert.That(Names(vm), Is.EqualTo("a"));
+        Assert.That(vm.File.Title, Is.EqualTo("● job.toml - CmdBuilder"));
+        Assert.That(vm.File.Title, Does.Contain("job.toml"));
+        Assert.That(_drafts.Abandoned, Is.Empty);
+        Assert.That(_drafts.Current, Is.Not.Null); // 復元した内容も控える
     }
 
-    [Theory]
-    [InlineData(@"\\sv\share\a.exe", @"\\sv\share", @"\a.exe")]
-    [InlineData("a.exe", "", "a.exe")]
-    [InlineData("", "", "")]
+    [TestCase(@"\\sv\share\a.exe", @"\\sv\share", @"\a.exe")]
+    [TestCase("a.exe", "", "a.exe")]
+    [TestCase("", "", "")]
     public void 一覧に出すパスをフォルダーとexeの名前に分ける(string path, string folder, string file)
     {
         var step = new StepViewModel { Path = path };
-        Assert.Equal((folder, file), (step.PathFolder, step.PathFile));
+        Assert.That((step.PathFolder, step.PathFile), Is.EqualTo((folder, file)));
     }
 }

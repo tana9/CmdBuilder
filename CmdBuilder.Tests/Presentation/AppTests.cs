@@ -10,22 +10,22 @@ namespace CmdBuilder.Tests.Presentation;
 public class AppTests
 {
     // 登録漏れは起動時の例外になるため、ここで見つける
-    [WpfFact]
+    [Test, Wpf]
     public void DIの登録がそろっている()
     {
         using var services = App.CreateServices();
-        Assert.Equal("無題 - CmdBuilder", services.GetRequiredService<MainViewModel>().File.Title);
+        Assert.That(services.GetRequiredService<MainViewModel>().File.Title, Is.EqualTo("無題 - CmdBuilder"));
     }
 
 #if DEBUG
-    [Fact]
+    [Test]
     public async Task デバッグ起動で開くサンプルに問題がない()
     {
         var session = new JobSession(new TomlJobStore());
         var job = session.Open(App.SampleJob);
         var issues = await new JobInspector(new WindowsFileSystem(), session).CheckAsync(job);
-        Assert.Contains(job.Steps, s => !s.Enabled);
-        Assert.Empty(issues); // 実行ファイルもそろっている
+        Assert.That(job.Steps.Any(s => !s.Enabled), Is.True);
+        Assert.That(issues, Is.Empty); // 実行ファイルもそろっている
     }
 #endif
 }

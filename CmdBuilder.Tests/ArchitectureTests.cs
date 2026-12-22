@@ -28,19 +28,19 @@ public class ArchitectureTests
 
     private static void AssertNoDependency(PredicateList types, params string[] forbidden)
     {
-        Assert.NotEmpty(types.GetTypes()); // 名前空間が変わって、何も調べていないのに通るのを防ぐ
+        Assert.That(types.GetTypes(), Is.Not.Empty); // 名前空間が変わって、何も調べていないのに通るのを防ぐ
         var result = types.ShouldNot().HaveDependencyOnAny(forbidden).GetResult();
-        Assert.True(result.IsSuccessful, "依存してはいけないものを使っています: " + string.Join(", ", result.FailingTypeNames ?? []));
+        Assert.That(result.IsSuccessful, Is.True, "依存してはいけないものを使っています: " + string.Join(", ", result.FailingTypeNames ?? []));
     }
 
-    [Fact]
+    [Test]
     public void Domainはほかの層にもWPFにもライブラリにも依存しない()
         => AssertNoDependency(In(Domain), [Application, Infrastructure, Presentation, "Tomlyn", "Microsoft.Extensions", .. Wpf, .. UiLibraries]);
 
-    [Fact]
+    [Test]
     public void Domainはファイルやプロセスに触れない() => AssertNoDependency(In(Domain), SideEffects);
 
-    [Fact]
+    [Test]
     public void Domainの中では生成と読み取りが互いに依存しない()
     {
         AssertNoDependency(In(Generation), Importing);
@@ -48,19 +48,19 @@ public class ArchitectureTests
         AssertNoDependency(In(Domain).And().DoNotResideInNamespace(Generation).And().DoNotResideInNamespace(Importing), Generation, Importing);
     }
 
-    [Fact]
+    [Test]
     public void Applicationが依存する層はDomainだけ()
         => AssertNoDependency(In(Application), [Infrastructure, Presentation, "Tomlyn", "Microsoft.Extensions", .. Wpf, .. UiLibraries, .. SideEffects]);
 
-    [Fact]
+    [Test]
     public void Infrastructureは画面に依存しない()
         => AssertNoDependency(In(Infrastructure), [Presentation, "Microsoft.Extensions", .. Wpf, .. UiLibraries]);
 
-    [Fact]
+    [Test]
     public void Presentationは実装でなくインターフェースを通して使う()
         => AssertNoDependency(In(Presentation), [Infrastructure, "Tomlyn", "Microsoft.Extensions", .. SideEffects]);
 
-    [Fact]
+    [Test]
     public void ViewModelは画面の部品に依存しない()
     {
         string[] parts = [Views, Behaviors, "System.Windows.Controls", "System.Windows.Window", "System.Windows.MessageBox", "System.Windows.Clipboard",
@@ -70,26 +70,26 @@ public class ArchitectureTests
         AssertNoDependency(In(Dialogs).And().HaveNameEndingWith("ViewModel"), [$"{Dialogs}.DialogService", .. parts]);
     }
 
-    [Fact]
+    [Test]
     public void ServicesはViewModelにもViewにも依存しない() => AssertNoDependency(In(Services), ViewModels, Views, Dialogs, Behaviors);
 
-    [Fact]
+    [Test]
     public void ViewはViewModelを通して操作する() => AssertNoDependency(In(Views), Domain, Application, Services, Dialogs);
 
-    [Fact]
+    [Test]
     public void Dialogsはメイン画面に依存しない() => AssertNoDependency(In(Dialogs), ViewModels, Views, Application);
 
-    [Fact]
+    [Test]
     public void Behaviorsはこのアプリのほかの部分に依存しない()
         => AssertNoDependency(In(Behaviors), Domain, Application, Infrastructure, Services, ViewModels, Views, Dialogs);
 
-    [Fact]
+    [Test]
     public void 画面のコードビハインドに処理を置かない()
     {
         var windows = In(Presentation).And().Inherit(typeof(System.Windows.Window));
-        Assert.NotEmpty(windows.GetTypes());
+        Assert.That(windows.GetTypes(), Is.Not.Empty);
         var result = windows.Should().MeetCustomRule(new OnlyConstructor()).GetResult();
-        Assert.True(result.IsSuccessful, "コードビハインドに処理があります: " + string.Join(", ", result.FailingTypeNames ?? []));
+        Assert.That(result.IsSuccessful, Is.True, "コードビハインドに処理があります: " + string.Join(", ", result.FailingTypeNames ?? []));
     }
 
     /// <summary>コンストラクターと、XAMLから作られるもののほかに、メソッドもラムダ式もない。</summary>
@@ -101,11 +101,11 @@ public class ArchitectureTests
             => type.NestedTypes.Count == 0 && type.Methods.All(m => m.IsConstructor || Generated.Contains(m.Name));
     }
 
-    [Fact]
+    [Test]
     public void 実装を組み合わせるのはAppだけ()
     {
         var users = Types.InAssembly(typeof(App).Assembly).That().DoNotResideInNamespace(Infrastructure)
             .And().HaveDependencyOnAny(Infrastructure, "Microsoft.Extensions.DependencyInjection").GetTypes();
-        Assert.Equal([typeof(App).FullName], users.Select(t => t.FullName));
+        Assert.That(users.Select(t => t.FullName), Is.EqualTo([typeof(App).FullName]));
     }
 }
