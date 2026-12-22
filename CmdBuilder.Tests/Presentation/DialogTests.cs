@@ -1,8 +1,6 @@
 using CmdBuilder.Domain;
 using CmdBuilder.Presentation.Dialogs;
 
-using Xunit;
-
 namespace CmdBuilder.Tests.Presentation;
 
 public class DialogTests

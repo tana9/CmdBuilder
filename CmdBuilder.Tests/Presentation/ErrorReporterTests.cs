@@ -2,8 +2,6 @@ using System.Windows.Threading;
 
 using CmdBuilder.Presentation.Services;
 
-using Xunit;
-
 namespace CmdBuilder.Tests.Presentation;
 
 public class ErrorReporterTests
@@ -22,10 +20,10 @@ public class ErrorReporterTests
         Assert.Contains("終了します", dialogs.Errors[2]);
     }
 
-    [Theory]
+    [WpfTheory]
     [InlineData(true, 0)]
     [InlineData(false, 1)]
-    public void ほかで受け止めたエラーは知らせない(bool handled, int shown) => Ui.Run(async () =>
+    public async Task ほかで受け止めたエラーは知らせない(bool handled, int shown)
     {
         var dialogs = new FakeDialogs();
         var dispatcher = Dispatcher.CurrentDispatcher;
@@ -34,7 +32,7 @@ public class ErrorReporterTests
         _ = dispatcher.BeginInvoke(() => throw new InvalidOperationException("一"));
         await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.Equal(shown, dialogs.Errors.Count);
-    });
+    }
 
     [Fact]
     public void 色の切り替え以外のエラーは見逃さない()

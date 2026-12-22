@@ -3,8 +3,6 @@ using System.Text.RegularExpressions;
 using CmdBuilder.Domain;
 using CmdBuilder.Domain.Generation;
 
-using Xunit;
-
 using static CmdBuilder.Tests.Samples;
 
 namespace CmdBuilder.Tests.Domain.Generation;

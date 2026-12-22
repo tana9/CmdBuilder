@@ -1,7 +1,5 @@
 using CmdBuilder.Domain;
 
-using Xunit;
-
 namespace CmdBuilder.Tests.Domain;
 
 public class WinPathTests

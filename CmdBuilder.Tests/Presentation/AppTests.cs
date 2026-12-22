@@ -5,20 +5,17 @@ using CmdBuilder.Presentation.ViewModels;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using Xunit;
-
 namespace CmdBuilder.Tests.Presentation;
 
 public class AppTests
 {
     // 登録漏れは起動時の例外になるため、ここで見つける
-    [Fact]
-    public void DIの登録がそろっている() => Ui.Run(() =>
+    [WpfFact]
+    public void DIの登録がそろっている()
     {
         using var services = App.CreateServices();
         Assert.Equal("無題 - CmdBuilder", services.GetRequiredService<MainViewModel>().File.Title);
-        return Task.CompletedTask;
-    });
+    }
 
 #if DEBUG
     [Fact]

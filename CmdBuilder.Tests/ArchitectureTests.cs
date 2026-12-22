@@ -2,8 +2,6 @@ using Mono.Cecil;
 
 using NetArchTest.Rules;
 
-using Xunit;
-
 namespace CmdBuilder.Tests;
 
 /// <summary>層の依存の向きを守る。破ると、違反したクラスの名前を出して失敗する。</summary>

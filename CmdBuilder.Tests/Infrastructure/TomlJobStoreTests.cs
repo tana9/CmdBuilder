@@ -1,8 +1,6 @@
 using CmdBuilder.Domain;
 using CmdBuilder.Infrastructure;
 
-using Xunit;
-
 using static CmdBuilder.Tests.Samples;
 
 namespace CmdBuilder.Tests.Infrastructure;

@@ -1,7 +1,5 @@
 using CmdBuilder.Application;
 
-using Xunit;
-
 namespace CmdBuilder.Tests.Application;
 
 public class TestOutputTests
