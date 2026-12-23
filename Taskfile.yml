@@ -42,9 +42,8 @@ tasks:
       - task: test
 
   release:
-    desc: 確認のあと、.NETが無いPCでも動く exe 1個を作る
+    desc: 配布用に、.NETが無いPCでも動く exe 1個を作る
     cmds:
-      - task: check
       - task: publish
         vars:
           # 全部のファイルをexeに含め、起動時に一時フォルダへ展開させる。
@@ -55,9 +54,8 @@ tasks:
             -p:EnableCompressionInSingleFile=true
 
   release:small:
-    desc: 確認のあと、.NET 11 Desktop Runtime が必要な小さい exe 1個を作る
+    desc: 配布用に、.NET 11 Desktop Runtime が必要な小さい exe 1個を作る
     cmds:
-      - task: check
       - task: publish
         vars:
           FLAGS: --self-contained false

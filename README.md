@@ -10,7 +10,7 @@ exeやバッチを順番に実行するcmdファイルを、画面で組み立�
 
 - `bin\CmdBuilder.exe` を起動します。.NET 11 Desktop Runtime (x64) が必要です。
 - 自分でビルドする場合(.NET 11 SDK が必要): `dotnet run --project CmdBuilder`。デバッグ版は、`CmdBuilder/Samples` のサンプルを開いた状態で始まります。変えて保存しても、次のビルドで元に戻ります
-- 配布用のexeを作る場合([Task](https://taskfile.dev) が必要): `task release` で `bin\CmdBuilder.exe` に、.NETが無くても動くexeを1個作ります。`task release:small` なら小さくなりますが、上のランタイムが必要です
+- 配布用のexeを作る場合([Task](https://taskfile.dev) が必要): `task release` で `bin\CmdBuilder.exe` に、.NETが無くても動くexeを1個作ります。`task release:small` なら小さくなりますが、上のランタイムが必要です。どちらもテストは動かさないので、先に `task check` で確かめてください
 - テスト: `dotnet test`(Windows専用。生成したcmdをcmd.exeで実際に動かす確認も行います)
 - 画面を動かすテスト: `task test:ui`。アプリを起動して [FlaUI](https://github.com/FlaUI/FlaUI) で操作します。窓が前面に出るので、終わるまで(10秒ほど)PCに触れないでください。`dotnet test` では動きません
 
