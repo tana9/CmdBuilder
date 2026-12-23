@@ -47,10 +47,11 @@ tasks:
       - task: check
       - task: publish
         vars:
-          # ネイティブDLLもexeに含め、起動時に一時フォルダへ展開させる
+          # 全部のファイルをexeに含め、起動時に一時フォルダへ展開させる。
+          # ネイティブDLLだけの展開では、.NET 11のWPFがDirectWriteForwarder.dllを読めず、起動しない
           FLAGS: >-
             --self-contained true
-            -p:IncludeNativeLibrariesForSelfExtract=true
+            -p:IncludeAllContentForSelfExtract=true
             -p:EnableCompressionInSingleFile=true
 
   release:small:
