@@ -7,10 +7,6 @@ namespace CmdBuilder.Domain.Importing;
 /// <summary>exeやバッチを動かす命令を、ステップにする。</summary>
 internal sealed partial class ProgramReader(CmdVariables variables, WorkingDirectory directory)
 {
-    // パスなしで書かれたら、cmdと同じ場所ではなくWindowsのもの
-    private static readonly HashSet<string> SystemTools =
-        [with(StringComparer.OrdinalIgnoreCase), "powershell", "pwsh", "robocopy", "xcopy", "net", "timeout", "ping", "curl", "cscript", "wscript", "schtasks", "taskkill", "sqlcmd", "reg", "sc"];
-
     [GeneratedRegex(@"^(?:""(?<p>[^""]+)""|(?<p>[^\s""<>]+))(?<args>.*)$")]
     private static partial Regex Program();
 
@@ -22,6 +18,7 @@ internal sealed partial class ProgramReader(CmdVariables variables, WorkingDirec
     {
         List<string> notes = [];
         if (LaunchCommand.Parse(text, directory, notes) is not { } command) return null;
+        if (ShellCommand.Split(command.Text) is { } shell) return (ReadShell(shell.Name, shell.Args, command, notes), notes);
         if (Program().Match(command.Text) is not { Success: true } p) return null;
         if (ReadPath(p.Groups["p"].Value.Trim(), command.Directory, notes) is not { } path) return null;
 
@@ -36,12 +33,18 @@ internal sealed partial class ProgramReader(CmdVariables variables, WorkingDirec
         return (step, notes);
     }
 
+    private Step ReadShell(string name, string text, LaunchCommand command, List<string> notes)
+    {
+        var args = ReadArgs(text, name, notes);
+        // net は動かす場所によらない
+        return new Step { Name = ShellCommand.Title(name, args), Path = name, Args = args, WorkDir = ShellCommand.IsNet(name) ? "" : ReadWorkDir(command, "", notes) };
+    }
+
     private static string? ReadPath(string path, string? directory, List<string> notes)
     {
         if (path.StartsWith(':') || CmdVariables.HasReference(path)) return null;
         path = CmdVariables.Unescape(path).Replace('/', '\\');
         var name = path[(path.LastIndexOf('\\') + 1)..];
-        if (name == path && SystemTools.Contains(FilePath.GetFileNameWithoutExtension(name))) return null;
         if (!name.Contains('.') && name != path && name != "")
         {
             path += ".exe";

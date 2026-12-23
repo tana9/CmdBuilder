@@ -40,7 +40,7 @@ internal sealed class SharedRoutines(CmdWriter w, bool onScreen)
         set "CB_MOVED="
         set "CB_MSG=開始 %CB_NAME%"
         call :ログ
-        if not exist "%CB_EXE%" (
+        if defined CB_EXE if not exist "%CB_EXE%" (
           set "CB_MSG=ファイルがありません: %CB_EXE%"
           call :ログ
           exit /b 9009

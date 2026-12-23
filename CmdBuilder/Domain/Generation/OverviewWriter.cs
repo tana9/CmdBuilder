@@ -33,7 +33,7 @@ internal static class OverviewWriter
 
     private static bool UsesCmdFolder(Job job, IReadOnlyCollection<Step> targets, bool onScreen)
         => (!onScreen && !WinPath.IsRooted(OneLine(job.LogDir)))
-            || targets.Any(s => !WinPath.IsRooted(OneLine(s.Path)) || !WinPath.IsRooted(OneLine(s.EffectiveWorkDir)));
+            || targets.Any(s => (!s.IsCommand && !WinPath.IsRooted(OneLine(s.Path))) || Folder(s).StartsWith(CmdGenerator.CmdFolder, StringComparison.Ordinal));
 
     private static string Describe(Step s, int no, bool runs)
     {

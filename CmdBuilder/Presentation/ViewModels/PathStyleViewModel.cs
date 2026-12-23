@@ -32,7 +32,7 @@ public sealed partial class PathStyleViewModel : ObservableObject
 
     private static bool Changes(StepViewModel step, Func<string, string> convert)
     {
-        return step.IsExe && (Differs(step.Path) || Differs(step.WorkDir));
+        return step.IsExe && ((!ShellCommand.IsName(step.Path) && Differs(step.Path)) || Differs(step.WorkDir));
 
         bool Differs(string path) => path.Trim() != "" && convert(path) != path;
     }
@@ -46,14 +46,15 @@ public sealed partial class PathStyleViewModel : ObservableObject
     [ObservableProperty] public partial string ToggleHint { get; private set; } = "";
 
     private string Current => _editor.SelectedStep?.Path.Trim() ?? "";
-    private bool IsRelative => WinPath.IsRelative(Current);
+    private bool IsRelative => !ShellCommand.IsName(Current) && WinPath.IsRelative(Current);
     private Func<string, string> Toggled => IsRelative ? Expand : Shorten;
-    private bool CanToggle => CanEdit && Current != "" && Toggled(Current) != Current;
+    private bool CanToggle => CanEdit && Current != "" && !ShellCommand.IsName(Current) && Toggled(Current) != Current;
 
     private void ShowToggle()
     {
         ToggleLabel = IsRelative ? "絶対パスにする" : "相対パスにする";
         ToggleHint = Current == "" ? "実行ファイルを指定すると、切り替えられます"
+            : ShellCommand.IsName(Current) ? "Windowsのコマンドなので、場所の指定はありません"
             : _session.FileFolder == null ? "「設定ファイル」の場所を決めると、切り替えられます"
             : Toggled(Current) == Current ? "cmdと同じ共有の中か、cmdのフォルダーの中にないため、相対パスにできません"
             : "指す場所は変えずに、書き方だけを切り替えます。作業フォルダーも一緒に変わります";

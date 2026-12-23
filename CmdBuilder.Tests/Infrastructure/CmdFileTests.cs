@@ -99,6 +99,29 @@ public class CmdFileTests
         Assert.That(output, Does.Contain("異常終了: 最後まで実行しました"));
     }
 
+    [TestCase("copy", "a.txt b.txt", 0)]
+    [TestCase("copy", "none.txt b.txt", 1)]
+    [TestCase("robocopy", "from to", 0)] // コピーすると1を返すが、成功
+    [TestCase("robocopy", "none to", 16)]
+    [TestCase("rd", "none", 2)] // そのままでは、失敗しても0になる
+    [TestCase("rd", "/s /q from", 0)]
+    [TestCase("del", "from\\*.*", 1)] // 確認を求められても止まらない
+    [TestCase("net", "use", 0)]
+    [CancelAfter(60_000)]
+    public async Task Windowsのコマンドをcmdの場所で動かす(string name, string args, int expected)
+    {
+        using var temp = new TempFolder("表 & 100%(^");
+        var dir = temp.Path;
+        File.WriteAllText(Path.Combine(dir, "a.txt"), "a");
+        Directory.CreateDirectory(Path.Combine(dir, "from"));
+        File.WriteAllText(Path.Combine(dir, "from", "c.txt"), "c");
+        Files.Write(Path.Combine(dir, "job.cmd"), CmdGenerator.Generate(JobOf(new Step { Name = "処理A", Path = name, Args = args })));
+        var (exit, output) = await RunAsync(Path.Combine(dir, "job.cmd"));
+        Assert.That(exit, Is.EqualTo(expected), output);
+        if ((name, expected) == ("copy", 0)) Assert.That(Path.Combine(dir, "b.txt"), Does.Exist);
+        if ((name, expected) == ("robocopy", 0)) Assert.That(Path.Combine(dir, "to", "c.txt"), Does.Exist);
+    }
+
     [Test]
     public async Task すべて成功すれば0を返す()
     {

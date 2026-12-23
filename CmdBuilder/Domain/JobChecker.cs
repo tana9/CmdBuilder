@@ -40,7 +40,9 @@ public static class JobChecker
             var checker = new StepChecker(s, issues, cmdFolder, fileExists, dirExists);
             checker.CheckCharacters();
             if (s.IsUnread) checker.WarnUnread();
-            if (s.IsExe && (targets?.Contains(s) ?? s.Enabled)) checker.CheckExecution();
+            if (!s.IsExe || !(targets?.Contains(s) ?? s.Enabled)) continue;
+            checker.CheckExecution();
+            if (targets != null) checker.CheckCommandFolder();
         }
         return issues;
     }
@@ -74,8 +76,21 @@ public static class JobChecker
             if (s.TestArgs.Trim() != "" && s.TestArgs.Trim() == s.Args.Trim()) Warn("テスト引数が本番と同じです", StepField.TestArgs);
         }
 
+        /// <summary>保存する前に動かすと一時フォルダーで動き、del などが思わぬファイルに効いてしまう。</summary>
+        public void CheckCommandFolder()
+        {
+            if (s.IsCommand && !ShellCommand.IsNet(s.Path) && s.WorkDir.Trim() == "" && cmdFolder == null)
+                Error("作業フォルダーが空のコマンドは、cmdの場所で動きます。先に設定ファイルを保存するか、作業フォルダーを指定してください", StepField.WorkDir);
+        }
+
         private void CheckPath(string path)
         {
+            if (s.IsCommand) return;
+            if (ShellCommand.Split(path) is { Args: not "" } command)
+            {
+                Error($"「{command.Name}」より後ろは、引数の欄に書いてください", StepField.Path);
+                return;
+            }
             if (path == "") Error("実行ファイルが未指定です", StepField.Path);
             else if (Locate(path, "実行ファイル", StepField.Path) is { } full && !fileExists(full))
             {

@@ -75,10 +75,18 @@ public sealed partial class StepViewModel : ObservableObject
     /// <summary>手書きのcmdから読み取れずに残っている行か。</summary>
     public bool IsUnread => ToModel().IsUnread;
 
-    /// <summary>名前がまだなければ、実行ファイルの名前を入れる。すでにある名前は変えない。</summary>
+    /// <summary>
+    /// 名前がまだなければ、実行ファイルの名前を入れる。すでにある名前は変えない。
+    /// 「net use X: \\server\share」のように1行で書いたコマンドは、引数の欄に分ける。
+    /// </summary>
     [RelayCommand]
     public void FillName()
     {
+        if (ShellCommand.Split(Path) is { } command)
+        {
+            if (command.Args != "") (Path, Args) = (command.Name, $"{command.Args} {Args}".Trim());
+            if (Name.Trim() == "" && ShellCommand.IsName(Path)) Name = ShellCommand.Title(command.Name, Args.Trim());
+        }
         if (Name.Trim() == "") Name = System.IO.Path.GetFileNameWithoutExtension(Path.Trim());
     }
 

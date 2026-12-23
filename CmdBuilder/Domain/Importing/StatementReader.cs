@@ -140,7 +140,7 @@ internal sealed partial class StatementReader
         if (check.OnFailure == null && onSuccess.Count > 0) { Unread(original); return; }
         if (check.OnFailure != null)
         {
-            if (check.SuccessCodes != "0")
+            if (check.SuccessCodes != "0" && !(ShellCommand.IsRobocopy(_last.Path) && check.SuccessCodes == "0,1,2,3,4,5,6,7"))
                 _report.Note($"{_last.Title} は、元のcmdでは終了コード {check.SuccessCodes} を成功とみなしていました。生成するcmdでは、0以外をすべて失敗とみなします。");
             ReadFailure(check.OnFailure);
         }

@@ -565,7 +565,7 @@
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE838;" />
                       </Button>
                       <TextBox x:Name="PathInput" Text="{Binding Path, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="実行ファイル"
-                               ToolTip="絶対パスか、cmdのある場所からの相対パス (例: bin\a.exe)。&#x0a;ファイルをドロップしても指定できます">
+                               ToolTip="絶対パスか、cmdのある場所からの相対パス (例: bin\a.exe)。&#x0a;ファイルをドロップしても指定できます。&#x0a;net や copy などのWindowsのコマンドも書けます (例: net use X: \\server\share)">
                         <b:Interaction.Triggers>
                           <!-- 1文字ごとに入れると途中のパスが名前になるので、入力を終えてから入れる -->
                           <b:EventTrigger EventName="LostKeyboardFocus">
@@ -582,7 +582,7 @@
                     </DockPanel>
                     <ContentControl Content="{Binding Issues.Path}" Style="{StaticResource Issue}" />
                     <TextBlock Style="{StaticResource Hint}" Visibility="{Binding IsComment, Converter={StaticResource Vis}, FallbackValue=Collapsed}"
-                               Text="空のままなら、コメント行になります。指定すると、引数なども設定できます。" />
+                               Text="空のままなら、コメント行になります。指定すると、引数なども設定できます。net や copy などのコマンドも書けます。" />
                   </StackPanel>
                   <StackPanel Visibility="{Binding IsExe, Converter={StaticResource Vis}, FallbackValue=Collapsed}">
                     <DockPanel>
@@ -601,7 +601,7 @@
                     <ContentControl Content="{Binding Issues.TestArgs}" Style="{StaticResource Issue}" />
                     <DockPanel>
                       <TextBlock Text="作業フォルダー" Style="{StaticResource Label}" />
-                      <TextBlock Text="空なら実行ファイルの場所" Style="{StaticResource LabelNote}" />
+                      <TextBlock Text="空なら実行ファイルの場所。コマンドはcmdの場所" Style="{StaticResource LabelNote}" />
                     </DockPanel>
                     <TextBox Text="{Binding WorkDir, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="作業フォルダー">
                       <b:Interaction.Behaviors>

@@ -14,10 +14,15 @@ internal sealed class StepWriter(CmdWriter w, bool onScreen)
         w.Heading(bold: false, [$"[{no}] {Comment(s.Title)}", .. Notes(s)]);
         if (onScreen) w.Line($"set \"CB_INDEX={index}\"");
         w.Line($"set \"CB_NAME=[{no}] {Quoted(s.Title)}\"");
-        w.Line($"set \"CB_EXE={Location(s.Path)}\"");
-        w.Line($"set \"CB_FOLDER={Location(s.EffectiveWorkDir)}\"");
+        w.Line($"set \"CB_EXE={(s.IsCommand ? "" : Location(s.Path))}\"");
+        w.Line($"set \"CB_FOLDER={Folder(s)}\"");
         // リダイレクトを先頭に置くと、引数末尾の数字が「1>>」のように解釈されない
-        w.Line($"call :開始 && {(onScreen ? "" : ">>\"%CB_LOG%\" 2>&1 ")}{Command(s)}{(args == "" ? "" : " " + args)}");
+        w.Line($"call :開始 && {(onScreen ? "" : ">>\"%CB_LOG%\" 2>&1 ")}{Command(s)}{(args == "" ? "" : " " + args)}{(ShellCommand.HidesFailure(s.Path) ? " || rem 失敗を終了コードに反映させる" : "")}");
+        if (ShellCommand.IsRobocopy(s.Path))
+        {
+            w.Line("rem robocopyは、7以下なら成功");
+            w.Line("if errorlevel 1 if not errorlevel 8 cmd /c exit 0");
+        }
         w.Line($"call :終了 || {(s.OnError == OnError.Stop ? "goto :中断" : "call :失敗しても続行")}");
     }
 
@@ -40,5 +45,10 @@ internal sealed class StepWriter(CmdWriter w, bool onScreen)
 
     // callを付けないと、呼び出し先が終わった時点でこのcmdも終わる。
     // callは変数を2回展開するので、%% と書いて2回目だけで展開させ、パスの中の % や ^ が変わらないようにする
-    private static string Command(Step s) => WinPath.IsBatch(OneLine(s.Path)) ? "call \"%%CB_EXE%%\"" : "\"%CB_EXE%\"";
+    private static string Command(Step s)
+    {
+        // 確認を求められても待ち続けないよう、入力を閉じておく
+        if (s.IsCommand) return (ShellCommand.AllowsNoInput(s.Path) ? "<nul " : "") + OneLine(s.Path);
+        return WinPath.IsBatch(OneLine(s.Path)) ? "call \"%%CB_EXE%%\"" : "\"%CB_EXE%\"";
+    }
 }

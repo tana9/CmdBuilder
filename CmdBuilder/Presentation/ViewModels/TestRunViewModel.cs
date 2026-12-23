@@ -74,7 +74,7 @@ public sealed partial class TestRunViewModel : ObservableObject
         var rows = _editor.Job.Steps;
         var job = _editor.Job.ToModel();
         // 画面から動かすcmdは一時フォルダーで動くので、相対パスのままでは届かない
-        if (_session.FileFolder is { } folder) PathConverter.Convert(job, path => PathConverter.Expand(path, folder));
+        if (_session.FileFolder is { } folder) PathConverter.Detach(job, folder);
         var steps = targets.Select(s => job.Steps[rows.IndexOf(s)]).ToList();
 
         IsRunning = true;

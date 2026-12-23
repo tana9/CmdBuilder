@@ -33,14 +33,17 @@ public sealed class Step
 
     private IEnumerable<string> Lines => Name.ReplaceLineEndings("\n").Split('\n').Select(line => line.Trim()).Where(line => line != "");
 
-    /// <summary>exeの場所。絶対パスか、cmdのフォルダーからの相対パス。</summary>
+    /// <summary>net や copy のような、Windowsのコマンドを動かす行か。</summary>
+    public bool IsCommand => ShellCommand.IsName(Path);
+
+    /// <summary>exeの場所。絶対パスか、cmdのフォルダーからの相対パス。Windowsのコマンドなら、その名前。</summary>
     public string Path { get; set; } = "";
     public string Args { get; set; } = "";
 
     /// <summary>テスト用の引数。空なら引数なしでテストする。</summary>
     public string TestArgs { get; set; } = "";
 
-    /// <summary>作業フォルダー。空ならexeのあるフォルダー。相対パスはcmdのフォルダーが基準。</summary>
+    /// <summary>作業フォルダー。空ならexeのあるフォルダーで、Windowsのコマンドならcmdのフォルダー。相対パスはcmdのフォルダーが基準。</summary>
     public string WorkDir { get; set; } = "";
     public string EffectiveWorkDir => WorkDir.Trim() is { Length: > 0 } dir ? dir : WinPath.Directory(Path.Trim());
 

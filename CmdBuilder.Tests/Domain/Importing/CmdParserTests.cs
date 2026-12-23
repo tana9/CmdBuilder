@@ -90,11 +90,22 @@ public class CmdParserTests
         Assert.That((step.Path, step.Args, step.WorkDir), Is.EqualTo((path, args, workDir)));
     }
 
+    [TestCase(@"net use X: \\sv\share > nul", "net use", "net", @"use X: \\sv\share", "")]
+    [TestCase(@"cd /d D:\work & copy /y a.csv b.csv", "copy", "copy", "/y a.csv b.csv", @"D:\work")]
+    [TestCase("robocopy.exe a b\r\nif errorlevel 8 exit /b 1", "robocopy", "robocopy", "a b", "")]
+    public void Windowsのコマンドを読み取る(string text, string name, string path, string args, string workDir)
+    {
+        var import = Parse(text);
+        Assert.That(import.Unread, Is.Empty);
+        Assert.That(import.Notes, Has.None.Contains("成功とみなしていました"));
+        var step = Only(import);
+        Assert.That((step.Name, step.Path, step.Args, step.WorkDir), Is.EqualTo((name, path, args, workDir)));
+    }
+
     [TestCase("if exist D:\\x.csv D:\\a.exe")]
     [TestCase("for %%f in (*.csv) do D:\\a.exe %%f")]
     [TestCase("call :sub")]
-    [TestCase("copy a.csv b.csv")]
-    [TestCase("robocopy.exe a b")]
+    [TestCase("findstr a b.csv")]
     [TestCase("%TOOL%\\a.exe")]
     [TestCase("D:\\a.exe | D:\\b.exe")]
     [TestCase("echo 1 > trigger.txt")]

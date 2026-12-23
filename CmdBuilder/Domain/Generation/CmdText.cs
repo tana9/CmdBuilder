@@ -9,5 +9,12 @@ internal static class CmdText
     /// <summary>場所を表す文字。相対パスは、cmdのある場所 (%~dp0) を基準にする。</summary>
     public static string Location(string path) => (WinPath.IsRooted(OneLine(path)) ? "" : CmdGenerator.CmdFolder) + Percent(OneLine(path));
 
+    /// <summary>
+    /// 動かすフォルダー。net は使わないので、必ずあるWindowsのフォルダーにする。
+    /// 共有フォルダーに移ると空いているドライブ文字が使われ、net use で割り当てたい文字とぶつかることがある。
+    /// </summary>
+    public static string Folder(Step s)
+        => ShellCommand.IsNet(s.Path) && s.WorkDir.Trim() == "" ? "%SystemRoot%" : Location(s.EffectiveWorkDir);
+
     public static string Quoted(string s) => Percent(OneLine(s)).Replace('"', '\'');
 }

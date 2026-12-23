@@ -36,9 +36,16 @@ public sealed class PathConverter(IFileSystem files)
     public static void Convert(IEnumerable<Step> steps, Func<string, string> convert)
     {
         foreach (var s in steps.Where(s => s.IsExe))
-            (s.Path, s.WorkDir) = (Apply(s.Path), Apply(s.WorkDir));
+            (s.Path, s.WorkDir) = (s.IsCommand ? s.Path : Apply(s.Path), Apply(s.WorkDir));
 
         string Apply(string path) => path.Trim() == "" ? path : convert(path);
+    }
+
+    /// <summary>cmdを別の場所に書き出して動かしても、元の場所で動かしたときと同じになるようにする。</summary>
+    public static void Detach(Job job, string cmdFolder)
+    {
+        Convert(job, path => Expand(path, cmdFolder));
+        foreach (var s in job.Steps.Where(s => s.IsCommand && !ShellCommand.IsNet(s.Path) && s.WorkDir.Trim() == "")) s.WorkDir = cmdFolder;
     }
 
     private string Unc(string path) => files.ToUnc(path) ?? path;

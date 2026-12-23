@@ -210,10 +210,10 @@ public class MainViewModelTests
         Assert.That(_dialogs.Questions, Is.Empty);
         Assert.That(_files.Written, Has.Exactly(1).Items);
 
-        vm.Editor.Job.Steps.Add(new StepViewModel { Name = Step.UnreadMark + "copy a b" });
+        vm.Editor.Job.Steps.Add(new StepViewModel { Name = Step.UnreadMark + "findstr a b" });
         await vm.Output.UpdateCmdCommand.ExecuteAsync(null);
         var question = _dialogs.Questions.Single(); // 注意点と変わる行を1回で見せる
-        Assert.That(question, Does.Contain("copy a b"));
+        Assert.That(question, Does.Contain("findstr a b"));
         Assert.That(question, Does.Contain("無効のステップ 1件: a"));
         Assert.That(question, Does.Not.Contain("テスト引数"));
         Assert.That(_dialogs.Changes, Is.Not.Empty);
@@ -603,13 +603,13 @@ public class MainViewModelTests
     [Test, Wpf]
     public void 手書きのcmdを落として中身を読み取る()
     {
-        _files.Written[@"D:\サンプル.cmd"] = "D:\\a.exe /x\r\ncopy a b\r\nD:\\b.exe";
+        _files.Written[@"D:\サンプル.cmd"] = "D:\\a.exe /x\r\nfindstr a b\r\nD:\\b.exe";
         var vm = Create();
         _dialogs.CmdAnswer = CmdUse.Read;
         vm.DropFiles([@"D:\サンプル.cmd"], 0);
         Assert.That(vm.Editor.Job.Steps, Has.Count.EqualTo(3));
         Assert.That(vm.File.Title, Is.EqualTo("● 無題 - CmdBuilder")); // 未保存として扱う
-        Assert.That(vm.Import.Summary, Does.Contain("copy a b"));
+        Assert.That(vm.Import.Summary, Does.Contain("findstr a b"));
         Assert.That(_dialogs.Infos, Is.Empty);
         Assert.That(vm.SelectedTab, Is.EqualTo(3));
         vm.Editor.UndoCommand.Execute(null);
@@ -628,7 +628,7 @@ public class MainViewModelTests
     }
 
     [Wpf]
-    [TestCase("copy a b")]
+    [TestCase("findstr a b")]
     [TestCase(null)]
     public void 読み取れないcmdでは今のジョブを残す(string? content)
     {
