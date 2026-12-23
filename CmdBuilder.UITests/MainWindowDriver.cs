@@ -1,19 +1,18 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 using CmdBuilder.Infrastructure;
 
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Capturing;
 using FlaUI.Core.Definitions;
-using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
-using FlaUI.Core.WindowsAPI;
 using FlaUI.UIA3;
 
 namespace CmdBuilder.UITests;
 
 /// <summary>起動したアプリのメイン画面を、使う人と同じ名前の部品で動かす。</summary>
-internal sealed class MainWindowDriver : IDisposable
+internal sealed partial class MainWindowDriver : IDisposable
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
@@ -59,7 +58,8 @@ internal sealed class MainWindowDriver : IDisposable
         _window.SetForeground();
         box.Focus();
         WaitFor(() => box.Properties.HasKeyboardFocus, "場所の欄に入力位置が移る");
-        Keyboard.Press(VirtualKeyShort.ENTER);
+        // キーボードから送ると、PCを使っている最中にほかのアプリへ届くことがあるので、この窓に直接送る
+        PostMessage(_window.Properties.NativeWindowHandle.Value, KeyDown, Enter, 0);
     }
 
     public void SelectRow(string name)
@@ -78,6 +78,13 @@ internal sealed class MainWindowDriver : IDisposable
         using var image = Capture.Element(_window);
         image.ToFile(file);
     }
+
+    private const uint KeyDown = 0x0100; // WM_KEYDOWN
+    private const nint Enter = 0x0D; // VK_RETURN
+
+    [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool PostMessage(nint window, uint message, nint wParam, nint lParam);
 
     private AutomationElement Find(string name, ControlType type)
         => Retry.WhileNull(() => _window.FindFirstDescendant(c => c.ByControlType(type).And(c.ByName(name))), Timeout).Result

@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks> <!-- LibraryImport に必要 -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <!-- ふだんの dotnet test では1件も動かないので、それを失敗とみなさない -->
     <TestingPlatformCommandLineArguments>--ignore-exit-code 8</TestingPlatformCommandLineArguments>
